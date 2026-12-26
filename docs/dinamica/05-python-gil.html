@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Python: GIL, processos e tipagem gradual</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>/* Estilos do caderno poliglota, na mesma família visual dos outros cadernos (fontes, coluna, seções, simulador,
+   entrevista e casos). Acento oliva; no índice, oliva = concorrência compilada e azul-petróleo = runtimes dinâmicos. */
+:root {
+  --bg: #F4F5EE; --surface: #FFFFFF; --fg: #1D2116; --muted: #5B6250; --line: #DADFCB;
+  --accent: #5E7A1F; --accent-soft: #E7EDD3;
+  --g-cp: #5E7A1F; --g-dn: #0E7C78;
+  --ok: #1B8656; --ok-soft: #DDF1E6; --warn: #A86A00; --warn-soft: #F8EBCF; --bad: #C13838; --bad-soft: #F8E0E0;
+  --code-bg: #ECEFE2;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11140E; --surface: #1A1E16; --fg: #E8ECDC; --muted: #A3AB92; --line: #323A2A;
+    --accent: #B5D36B; --accent-soft: #263018; --g-cp: #B5D36B; --g-dn: #3CC6BF;
+    --ok: #3EC085; --ok-soft: #12301F; --warn: #E8B04A; --warn-soft: #3A2C10; --bad: #F26B6B; --bad-soft: #3A1717;
+    --code-bg: #151912;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11140E; --surface: #1A1E16; --fg: #E8ECDC; --muted: #A3AB92; --line: #323A2A;
+  --accent: #B5D36B; --accent-soft: #263018; --g-cp: #B5D36B; --g-dn: #3CC6BF;
+  --ok: #3EC085; --ok-soft: #12301F; --warn: #E8B04A; --warn-soft: #3A2C10; --bad: #F26B6B; --bad-soft: #3A1717;
+  --code-bg: #151912;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.6; margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 64px; }
+header { display: flex; flex-direction: column; gap: 14px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
+h3 { font-size: 1.1rem; font-weight: 500; }
+p { margin: 0; max-width: 68ch; }
+ul, ol { margin: 0; padding-left: 1.2em; max-width: 68ch; display: flex; flex-direction: column; gap: 6px; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin: 0; }
+.lede { font-size: 1.1rem; color: var(--muted); }
+.nota { color: var(--muted); font-size: 0.92rem; }
+code { font-family: var(--font-mono); font-size: 0.88em; }
+p code, li code, td code, summary code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+code, pre { font-variant-ligatures: none; }
+a { color: var(--accent); }
+
+.series { display: flex; flex-wrap: wrap; gap: 6px 16px; font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); }
+.series a { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--line); }
+.series a:hover { color: var(--fg); }
+.series [aria-current] { color: var(--fg); border-bottom: 2px solid var(--accent); }
+
+pre {
+  tab-size: 4;
+  margin: 0; background: var(--code-bg); border-radius: 10px; padding: 16px 18px; overflow-x: auto;
+  font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.6; min-width: 0;
+}
+pre.saida { border-left: 4px solid var(--accent); }
+.file-tag { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; margin-bottom: -10px; }
+
+/* Simuladores */
+.sim { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.controles { display: flex; flex-wrap: wrap; gap: 8px; }
+button {
+  font: 500 0.88rem var(--font-body); padding: 8px 14px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: transparent; color: var(--fg);
+}
+button:hover { border-color: var(--accent); }
+button.primario, button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, summary:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 640px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.faixa { display: flex; flex-wrap: wrap; gap: 4px; min-height: 28px; align-items: center; }
+.dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--line); }
+.dot.viva { background: var(--bad); }
+.dot.pronta { background: var(--ok); }
+.dot.ativa { background: var(--accent); }
+.rotulo { font-size: 0.8rem; color: var(--muted); margin: 0; }
+.ok { color: var(--ok); font-weight: 600; }
+.bad { color: var(--bad); font-weight: 600; }
+.caixa { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--code-bg); font-size: 0.9rem; min-height: 44px; }
+
+/* Tabelas */
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+tr:last-child td { border-bottom: none; }
+.table-wrap table { min-width: 760px; }
+.aviso-celular { display: none; }
+@media (max-width: 760px) { .aviso-celular { display: block; } }
+
+/* Casos, entrevista */
+.cases { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.case { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.case h3 { font-size: 1rem; }
+.case .who { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.case p { font-size: 0.92rem; color: var(--muted); }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+details + details { margin-top: -8px; }
+summary { cursor: pointer; font-weight: 500; }
+details p { margin-top: 10px; color: var(--muted); font-size: 0.95rem; }
+
+/* Índice */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.filters button { display: inline-flex; align-items: center; gap: 8px; font-size: 0.82rem; background: var(--surface); color: var(--fg); border-radius: 999px; padding: 6px 12px; }
+.filters button::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--g); }
+.filters button[data-g=""] { --g: var(--fg); }
+.filters button[data-g=""]::before { display: none; }
+.filters button[aria-pressed="true"] { background: var(--surface); color: var(--fg); border-color: var(--g); box-shadow: inset 0 0 0 1px var(--g); font-weight: 600; }
+.filters .n { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.count { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); }
+ol#list { list-style: none; padding: 0; max-width: none; gap: 10px; }
+ol#list li[hidden] { display: none; }
+a.item {
+  display: grid; grid-template-columns: 3ch minmax(0, 1fr); gap: 4px 14px; text-decoration: none; color: inherit;
+  background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--g); border-radius: 12px; padding: 16px 18px;
+}
+a.item:hover { border-color: var(--fg); border-left-color: var(--g); }
+a.item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.item .num { font-family: var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; grid-row: span 4; }
+.item .name { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; }
+.item .tag { justify-self: start; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--g); }
+.item .desc { color: var(--muted); font-size: 0.93rem; }
+.item .pkg { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
+.g-cp { --g: var(--g-cp); } .g-dn { --g: var(--g-dn); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+.barra { background: var(--code-bg); height: 20px; border-radius: 6px; }
+.barra > div { height: 100%; border-radius: 6px; transition: width 0.3s; }
+</style>
+</head>
+<body>
+<main>
+<header>
+<nav class="series" aria-label="Exemplos"><a href="../index.html">Todos os exemplos</a><a href="../compilada/01-go-goroutines.html">01 · Go</a><a href="../compilada/02-rust-ownership.html">02 · Rust</a><a href="../compilada/03-kotlin-suspend.html">03 · Kotlin</a><a href="04-typescript-node.html">04 · TypeScript</a><a href="05-python-gil.html" aria-current="page">05 · Python</a></nav>
+<span class="eyebrow">Poliglota · exemplo 05 · runtimes dinâmicos</span>
+<h1>Python: GIL, processos e tipagem gradual</h1>
+<p class="lede">O que o GIL impede, o que o build sem GIL muda, e o que uma anotação de tipo garante num código que roda sem ela.</p>
+</header>
+
+<section aria-labelledby="sim-h">
+<h2 id="sim-h">A mesma conta de CPU em três mecanismos, com e sem GIL</h2>
+<div class="sim">
+<p class="nota"><strong>Modelo ilustrativo, não é medição.</strong> A forma das barras segue o comportamento do GIL. A demo não imprime tempos: ela afirma a relação (threads aceleram ou não, processos aceleram) e roda nos dois builds.</p>
+<div class="controles">
+  <button id="btn-gil" class="primario">Build com GIL</button>
+  <button id="btn-sem">Build sem GIL (free-threaded)</button>
+</div>
+<p class="rotulo">1 thread (referência)</p>
+<div class="barra"><div id="b-serial" style="width:100%;background:var(--muted)"></div></div>
+<p class="rotulo">4 threads</p>
+<div class="barra"><div id="b-threads" style="width:100%;background:var(--accent)"></div></div>
+<p class="rotulo">4 processos</p>
+<div class="barra"><div id="b-proc" style="width:40%;background:var(--ok)"></div></div>
+<p id="texto-gil" class="caixa"></p>
+</div>
+</section>
+
+<section aria-labelledby="gil-h">
+<h2 id="gil-h">O GIL deixa uma thread executar bytecode por vez</h2>
+<p>No CPython padrão, o <em>Global Interpreter Lock</em> deixa uma única thread executar bytecode Python por vez. Threads continuam úteis para I/O, porque o GIL é liberado durante a espera, mas não aceleram uma conta feita em Python puro. Para usar vários núcleos com CPU pura, o caminho clássico são processos, cada um com seu próprio interpretador e seu próprio GIL.</p>
+<p>A função abaixo não faz I/O e não solta o GIL em nenhum ponto relevante. A demo roda quatro vezes a mesma conta em série, em quatro threads e em quatro processos, e compara os tempos de parede.</p>
+<span class="file-tag">python/gilpy/bench.py</span>
+<pre><code class="lang-python">def carga_cpu(n: int) -&gt; int:
+    """Laço puro de CPU, sem I/O. Não libera o GIL em nenhum ponto relevante."""
+    total = 0
+    for i in range(n):
+        total += i * i % 7
+    return total</code></pre>
+<p>No build com GIL, as quatro threads levam o mesmo tempo que a série; os processos não:</p>
+<pre class="saida"><code>== 1. CPU pura: threads × processos
+   build: com GIL
+OK     com GIL, threads não aceleram CPU pura
+OK     processos aceleram CPU pura
+AVISO  esta execução tem GIL; o caso sem GIL roda com python3.15t (o CI roda os dois)</code></pre>
+<p>A conta é grande de propósito. Com <code>spawn</code>, o padrão no macOS e no Windows, iniciar quatro processos custa perto de um décimo de segundo; com uma conta pequena, esse custo decide o resultado, e o processo parece não ajudar.</p>
+</section>
+
+<section aria-labelledby="ft-h">
+<h2 id="ft-h">No build sem GIL, as threads aceleram</h2>
+<p>O build <em>free-threaded</em> é um CPython compilado sem o GIL. A proposta está na <a href="https://peps.python.org/pep-0703/">PEP 703</a>; desde o Python 3.14 ele é oficialmente suportado (<a href="https://peps.python.org/pep-0779/">PEP 779</a>), mas não é o padrão: o executável tem um <code>t</code> no nome (<code>python3.15t</code>), e <code>sys._is_gil_enabled()</code> devolve <code>False</code>.</p>
+<p>A mesma demo, no build sem GIL. A afirmação sobre threads se inverte, e o CI roda os dois builds:</p>
+<pre class="saida"><code>== 1. CPU pura: threads × processos
+   build: sem GIL (free-threaded)
+OK     sem GIL, threads aceleram CPU pura
+OK     processos aceleram CPU pura</code></pre>
+<p>Sem o GIL, o interpretador passa a proteger os próprios objetos de outro jeito (contagem de referências enviesada por thread, locks por objeto), e uma thread sozinha fica um pouco mais lenta. Uma extensão em C que contava com o GIL para proteger o próprio estado precisa ser revisada: quando ela não declara suporte, o interpretador reativa o GIL ao importá-la e avisa.</p>
+</section>
+
+<section aria-labelledby="esc-h">
+<h2 id="esc-h">Qual mecanismo para qual trabalho</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Trabalho</th><th>Mecanismo</th><th>Por quê</th></tr></thead>
+<tbody>
+<tr><td>Muitas esperas de rede</td><td><code>asyncio</code></td><td>Uma thread, muitas tarefas; o custo por tarefa é baixo.</td></tr>
+<tr><td>I/O bloqueante de biblioteca síncrona</td><td>Threads (ou <code>asyncio.to_thread</code>)</td><td>O GIL é liberado durante a espera.</td></tr>
+<tr><td>CPU pura, build com GIL</td><td>Processos</td><td>Cada processo tem seu interpretador e seu GIL; argumentos e resultados viajam por <code>pickle</code>.</td></tr>
+<tr><td>CPU pura, build sem GIL</td><td>Threads</td><td>As threads usam núcleos diferentes e compartilham memória, sem serializar nada.</td></tr>
+<tr><td>CPU pura dentro de uma biblioteca nativa</td><td>Threads</td><td>NumPy e afins soltam o GIL durante a conta em C.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section aria-labelledby="any-h">
+<h2 id="any-h">O <code>Any</code> que atravessa uma função tipada</h2>
+<p>A tipagem do Python é <strong>gradual</strong>: as anotações são opcionais e o interpretador não as checa. Quem confere é uma ferramenta externa, como o <code>mypy</code>. Uma função sem anotação devolve <code>Any</code> para o <code>mypy</code>, e o <code>Any</code> se espalha: quem depende dela deixa de ser conferido.</p>
+<p>A função <code>cobranca</code> tem anotação, mas o retorno vem de uma função sem anotação. O <code>mypy --strict</code> aponta a linha; em runtime, nada aponta, e um texto atravessa a função tipada como <code>int</code>.</p>
+<span class="file-tag">python/gilpy/legado.py</span>
+<pre><code class="lang-python">def ler_valor(dado):  # sem anotação: o mypy trata o retorno como Any
+    return dado["valor"]
+
+
+def cobranca(dado: dict[str, object]) -&gt; int:
+    # A assinatura diz int, mas ler_valor devolve Any: o mypy --strict aponta o retorno.
+    return ler_valor(dado)</code></pre>
+<p>Saída do <code>mypy --strict</code> sobre esse arquivo, que o projeto deixa de fora do <code>strict</code> de propósito:</p>
+<pre class="saida"><code>gilpy/legado.py:11: error: Function is missing a type annotation  [no-untyped-def]
+gilpy/legado.py:17: error: Returning Any from function declared to return "int"  [no-any-return]
+gilpy/legado.py:17: error: Call to untyped function "ler_valor" in typed context  [no-untyped-call]
+Found 3 errors in 1 file (checked 1 source file)</code></pre>
+<p>Quando a chamada tem tipo conhecido, o <code>mypy</code> pega o erro direto; em runtime, a anotação continua sem efeito:</p>
+<span class="file-tag">python/gilpy/tipos.py</span>
+<pre><code class="lang-python">def dobro(x: int) -&gt; int:
+    # A anotação não é checada em runtime: quem chama com str recebe concatenação.
+    return x * 2</code></pre>
+<pre class="saida"><code>== 2. Tipagem gradual: o runtime não checa anotações
+OK     anotação int não impede str em runtime; só o mypy pega
+OK     um str atravessa uma função anotada como int, sem erro em runtime</code></pre>
+</section>
+
+<section aria-labelledby="jvm-h">
+<h2 id="jvm-h">Na JVM</h2>
+<p><strong>A JVM nunca teve GIL.</strong> Threads em Java aceleram CPU pura sem processo separado. O custo é outro: memória compartilhada de verdade, com locks, modelo de memória e a disciplina para não corrompê-la, que o <a href="https://flaviolovatti.github.io/design-pattern-learning/concurrency/46-immutability.html">Imutabilidade, confinamento e locks (design-pattern-learning, 46)</a> trata. O build sem GIL leva o Python para esse mesmo mundo: o paralelismo aparece, e com ele as corridas que o GIL escondia.</p>
+<p><strong>O <code>Any</code> do Java é o tipo cru.</strong> Um <code>List</code> sem parâmetro aceita qualquer coisa, e um cast para <code>List&lt;String&gt;</code> compila com um aviso <code>unchecked</code>. Por causa do apagamento de genéricos, o erro só aparece longe dali, como <code>ClassCastException</code> na linha que lê o valor (<em>heap pollution</em>). É o mesmo "a checagem some e o erro aparece em outro lugar"; a diferença é que o <code>javac</code> avisa, e o Python sem <code>mypy</code> não avisa nada.</p>
+<p>No resto, o tipo em Java é obrigatório e existe em runtime: um <code>int</code> anotado nunca recebe uma <code>String</code>.</p>
+</section>
+
+<section aria-labelledby="lim-h">
+<h2 id="lim-h">Limites</h2>
+<ul>
+<li>Com um núcleo só, o teste de paralelismo não é conclusivo, e a demo avisa em vez de afirmar.</li>
+<li>Uma execução só afirma sobre o build em que roda: no build com GIL, a demo avisa que o caso sem GIL fica para o <code>python3.15t</code>. O CI roda os dois.</li>
+<li>Sem GIL, operações compostas (<code>x += 1</code> num atributo, verificar e inserir num dicionário) continuam sem ser atômicas, como já não eram com GIL entre dois bytecodes.</li>
+<li>O <code>mypy</code> só confere o que está anotado e só quando roda. Um <code>Any</code> que entra por uma biblioteca sem tipos desliga a checagem em silêncio, a menos que <code>--strict</code> (ou <code>warn_return_any</code>) esteja ligado.</li>
+</ul>
+</section>
+
+<section aria-labelledby="near-h">
+<h2 id="near-h">Vizinhos</h2>
+<ul>
+<li><a href="https://flaviolovatti.github.io/design-pattern-learning/concurrency/46-immutability.html">Imutabilidade, confinamento e locks (design-pattern-learning, 46)</a>: o estado compartilhado que o build sem GIL passa a expor.</li>
+<li><a href="https://flaviolovatti.github.io/modern-java-learning/medicao/03-medir-antes-de-otimizar.html">Medir antes de otimizar (modern-java-learning, 03)</a>: medir antes de concluir que a thread não ajudou.</li>
+<li><a href="../dinamica/04-typescript-node.html">04 · TypeScript e Node</a>: outro sistema de tipos que existe só fora do runtime.</li>
+</ul>
+</section>
+
+<section aria-labelledby="mkt-h">
+<h2 id="mkt-h">Como o mercado usa</h2>
+<div class="cases">
+<div class="case"><span class="who">Dropbox</span><h3>Milhões de linhas tipadas aos poucos</h3><p>A Dropbox anotou um código Python de milhões de linhas com o <code>mypy</code>, módulo por módulo, e escreveu sobre isso em "Our journey to type checking 4 million lines of Python". É o caso clássico de tipagem gradual: o código sem anotação continua rodando, e o <code>Any</code> marca a fronteira do que ainda não foi conferido.</p></div>
+<div class="case"><span class="who">Meta</span><h3>O GIL opcional</h3><p>A PEP 703 foi escrita por Sam Gross, na Meta, a partir de um fork do CPython sem GIL, e a empresa se comprometeu a manter engenheiros no trabalho de levá-lo ao CPython. A motivação era aprendizado de máquina: CPU pura em Python, com memória compartilhada entre threads.</p></div>
+<div class="case"><span class="who">Bibliotecas científicas</span><h3>Wheels para o build sem GIL</h3><p>NumPy, entre outras, publica wheels para o build free-threaded (<code>cp3XXt</code>). O build sem GIL só serve quando cada extensão C da aplicação também foi adaptada; uma que não foi reativa o GIL ao ser importada.</p></div>
+</div>
+<p class="nota">Para ler: <a href="https://peps.python.org/pep-0703/">PEP 703</a> (o GIL opcional), <a href="https://peps.python.org/pep-0779/">PEP 779</a> (o build sem GIL suportado) e a <a href="https://docs.python.org/3/howto/free-threading-python.html">documentação do Python sobre free-threading</a>.</p>
+</section>
+
+<section aria-labelledby="iv-h">
+<h2 id="iv-h">Perguntas que aparecem em entrevista</h2>
+<details><summary>Por que threads não aceleram CPU pura num build com GIL?</summary><p>Porque só uma thread executa bytecode por vez. As outras esperam o GIL, e o tempo total não cai. Threads ainda ajudam em I/O, porque o GIL é liberado durante a espera.</p></details>
+<details><summary>Quando processos são melhores que threads?</summary><p>Quando o trabalho é CPU pura e o build tem GIL. O custo é iniciar os processos e serializar argumentos e resultados; o ganho só compensa se a conta for longa o suficiente. A demo usa uma conta grande justamente por isso.</p></details>
+<details><summary>O que o build sem GIL muda, e o que ele quebra?</summary><p>As threads passam a rodar bytecode em paralelo. Uma thread sozinha fica um pouco mais lenta, e extensões em C que contavam com o GIL para proteger o próprio estado precisam ser revisadas; sem declaração de suporte, o interpretador reativa o GIL ao importá-las.</p></details>
+<details><summary>O GIL torna <code>contador += 1</code> seguro entre threads?</summary><p>Não. A operação são vários bytecodes (ler, somar, gravar), e a troca de thread pode acontecer entre eles. O GIL protege o interpretador, não o seu código. Sem GIL, a corrida fica mais frequente, mas já existia.</p></details>
+<details><summary>Uma anotação <code>int</code> impede receber <code>str</code> em runtime?</summary><p>Não. O interpretador não checa anotações. O <code>mypy</code> pega o erro antes, se você rodar nele. O runtime só falha se o próprio código falhar.</p></details>
+<details><summary>Por que um <code>Any</code> é perigoso numa base tipada?</summary><p>Porque ele é compatível com tudo nos dois sentidos: entra em qualquer lugar e sai como qualquer tipo. Uma função sem anotação devolve <code>Any</code>, e quem usa esse valor deixa de ser conferido sem nenhum aviso, a menos que o <code>--strict</code> esteja ligado.</p></details>
+<details><summary>Qual é o equivalente do <code>Any</code> em Java?</summary><p>O tipo cru e o cast não checado. O <code>javac</code> avisa (<code>unchecked</code>), e o erro aparece depois, como <code>ClassCastException</code> na leitura, por causa do apagamento de genéricos. Em Python, sem <code>mypy</code>, nem o aviso existe.</p></details>
+</section>
+
+<section aria-labelledby="run-h">
+<h2 id="run-h">Rodando o exemplo</h2>
+<pre><code>cd python
+python3 -m venv .venv &amp;&amp; .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python -m unittest -q
+.venv/bin/python -m mypy           # mypy --strict do projeto
+.venv/bin/python -m gilpy.demo
+python3.15t -m gilpy.demo          # o build sem GIL, se estiver instalado</code></pre>
+<p class="nota">Saída real da demo no build com GIL (Python 3.15):</p>
+<pre class="saida"><code>== 1. CPU pura: threads × processos
+   build: com GIL
+OK     com GIL, threads não aceleram CPU pura
+OK     processos aceleram CPU pura
+AVISO  esta execução tem GIL; o caso sem GIL roda com python3.15t (o CI roda os dois)
+
+== 2. Tipagem gradual: o runtime não checa anotações
+OK     anotação int não impede str em runtime; só o mypy pega
+OK     um str atravessa uma função anotada como int, sem erro em runtime
+
+== Veredictos
+OK     com GIL, threads não aceleram CPU pura
+OK     processos aceleram CPU pura
+OK     anotação int não impede str em runtime; só o mypy pega
+OK     um str atravessa uma função anotada como int, sem erro em runtime
+resultado: todos os veredictos conferem</code></pre>
+<p class="nota">E no build sem GIL (Python 3.15t):</p>
+<pre class="saida"><code>== 1. CPU pura: threads × processos
+   build: sem GIL (free-threaded)
+OK     sem GIL, threads aceleram CPU pura
+OK     processos aceleram CPU pura
+
+== 2. Tipagem gradual: o runtime não checa anotações
+OK     anotação int não impede str em runtime; só o mypy pega
+OK     um str atravessa uma função anotada como int, sem erro em runtime
+
+== Veredictos
+OK     sem GIL, threads aceleram CPU pura
+OK     processos aceleram CPU pura
+OK     anotação int não impede str em runtime; só o mypy pega
+OK     um str atravessa uma função anotada como int, sem erro em runtime
+resultado: todos os veredictos conferem</code></pre>
+</section>
+</main>
+<script>
+(function () {
+  var gil = true;
+  var threads = document.getElementById('b-threads');
+  var texto = document.getElementById('texto-gil');
+  var btnGil = document.getElementById('btn-gil');
+  var btnSem = document.getElementById('btn-sem');
+
+  function render() {
+    // Modelo: com GIL, threads ficam perto da referência; sem GIL, perto dos processos.
+    threads.style.width = gil ? '100%' : '35%';
+    texto.textContent = gil
+      ? 'Com GIL: as quatro threads levam o mesmo tempo que a série, e os processos são o caminho para usar vários núcleos.'
+      : 'Sem GIL: as threads usam núcleos diferentes e ficam perto dos processos, sem serializar nada entre eles.';
+    btnGil.classList.toggle('primario', gil);
+    btnSem.classList.toggle('primario', !gil);
+  }
+  btnGil.addEventListener('click', function () { gil = true; render(); });
+  btnSem.addEventListener('click', function () { gil = false; render(); });
+  render();
+})();
+</script>
+</body>
+</html>

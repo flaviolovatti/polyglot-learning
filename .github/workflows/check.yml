@@ -1,0 +1,108 @@
+name: check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go/go.mod
+      - name: vet, testes com race e demo
+        working-directory: go
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test -race -count=1 ./...
+          timeout 60 go run ./cmd/demo
+
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: testes, clippy e demo
+        working-directory: rust/ownership
+        run: |
+          cargo fmt --check
+          cargo test
+          cargo clippy --all-targets -- -D warnings
+          cargo run --quiet
+
+  kotlin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: compilar com -Werror e rodar a demo
+        working-directory: kotlin
+        run: ./mvnw -q -B compile exec:java
+
+  typescript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: typescript/.nvmrc
+      - name: build, testes e demo
+        working-directory: typescript
+        run: |
+          npm ci
+          npm test
+          npm run demo
+
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # 3.15: build padrão, com GIL. 3.15t: build sem GIL (free-threaded), onde a demo afirma o contrário.
+        python-version: ["3.15", "3.15t"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: testes, mypy --strict e demo
+        working-directory: python
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m unittest -q
+          python -m mypy
+          python -m gilpy.demo
+
+  docs:
+    needs: [go, rust, kotlin, typescript, python]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go/go.mod
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: typescript/.nvmrc
+      # Os dois builds: o último da lista é o python3 padrão; o 3.15t fica no PATH como python3.15t.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: |
+            3.15t
+            3.15
+      - name: mypy fixado para a página 05
+        run: python3 -m pip install -r python/requirements-dev.txt
+      - name: páginas em sincronia com os modelos e o código
+        run: python3 scripts/build_pages.py --check

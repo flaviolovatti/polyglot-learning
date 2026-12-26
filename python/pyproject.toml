@@ -1,0 +1,17 @@
+[project]
+name = "gilpy"
+version = "0.1.0"
+description = "GIL, processos e tipagem gradual em Python (05 de polyglot-learning)"
+requires-python = ">=3.11"
+
+[tool.mypy]
+strict = true
+files = ["gilpy"]
+
+# legado.py é código sem anotação de propósito: fora do strict, para o projeto passar.
+# A página mostra o que `mypy --strict gilpy/legado.py` diz sobre ele.
+[[tool.mypy.overrides]]
+module = ["gilpy.legado"]
+disallow_untyped_defs = false
+disallow_untyped_calls = false
+warn_return_any = false

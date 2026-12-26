@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Caderno Poliglota</title>
+<meta name="description" content="Caderno poliglota: 5 exemplos em Go, Rust, Kotlin, TypeScript e Python sobre o que muda quando o runtime ou o sistema de tipos é outro, sempre em contraste com a JVM, cada um com demo executável que confere o que a página afirma e página com simulador.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>/* Estilos do caderno poliglota, na mesma família visual dos outros cadernos (fontes, coluna, seções, simulador,
+   entrevista e casos). Acento oliva; no índice, oliva = concorrência compilada e azul-petróleo = runtimes dinâmicos. */
+:root {
+  --bg: #F4F5EE; --surface: #FFFFFF; --fg: #1D2116; --muted: #5B6250; --line: #DADFCB;
+  --accent: #5E7A1F; --accent-soft: #E7EDD3;
+  --g-cp: #5E7A1F; --g-dn: #0E7C78;
+  --ok: #1B8656; --ok-soft: #DDF1E6; --warn: #A86A00; --warn-soft: #F8EBCF; --bad: #C13838; --bad-soft: #F8E0E0;
+  --code-bg: #ECEFE2;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11140E; --surface: #1A1E16; --fg: #E8ECDC; --muted: #A3AB92; --line: #323A2A;
+    --accent: #B5D36B; --accent-soft: #263018; --g-cp: #B5D36B; --g-dn: #3CC6BF;
+    --ok: #3EC085; --ok-soft: #12301F; --warn: #E8B04A; --warn-soft: #3A2C10; --bad: #F26B6B; --bad-soft: #3A1717;
+    --code-bg: #151912;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11140E; --surface: #1A1E16; --fg: #E8ECDC; --muted: #A3AB92; --line: #323A2A;
+  --accent: #B5D36B; --accent-soft: #263018; --g-cp: #B5D36B; --g-dn: #3CC6BF;
+  --ok: #3EC085; --ok-soft: #12301F; --warn: #E8B04A; --warn-soft: #3A2C10; --bad: #F26B6B; --bad-soft: #3A1717;
+  --code-bg: #151912;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.6; margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 64px; }
+header { display: flex; flex-direction: column; gap: 14px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
+h3 { font-size: 1.1rem; font-weight: 500; }
+p { margin: 0; max-width: 68ch; }
+ul, ol { margin: 0; padding-left: 1.2em; max-width: 68ch; display: flex; flex-direction: column; gap: 6px; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin: 0; }
+.lede { font-size: 1.1rem; color: var(--muted); }
+.nota { color: var(--muted); font-size: 0.92rem; }
+code { font-family: var(--font-mono); font-size: 0.88em; }
+p code, li code, td code, summary code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+code, pre { font-variant-ligatures: none; }
+a { color: var(--accent); }
+
+.series { display: flex; flex-wrap: wrap; gap: 6px 16px; font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); }
+.series a { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--line); }
+.series a:hover { color: var(--fg); }
+.series [aria-current] { color: var(--fg); border-bottom: 2px solid var(--accent); }
+
+pre {
+  tab-size: 4;
+  margin: 0; background: var(--code-bg); border-radius: 10px; padding: 16px 18px; overflow-x: auto;
+  font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.6; min-width: 0;
+}
+pre.saida { border-left: 4px solid var(--accent); }
+.file-tag { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; margin-bottom: -10px; }
+
+/* Simuladores */
+.sim { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.controles { display: flex; flex-wrap: wrap; gap: 8px; }
+button {
+  font: 500 0.88rem var(--font-body); padding: 8px 14px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: transparent; color: var(--fg);
+}
+button:hover { border-color: var(--accent); }
+button.primario, button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, summary:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 640px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.faixa { display: flex; flex-wrap: wrap; gap: 4px; min-height: 28px; align-items: center; }
+.dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--line); }
+.dot.viva { background: var(--bad); }
+.dot.pronta { background: var(--ok); }
+.dot.ativa { background: var(--accent); }
+.rotulo { font-size: 0.8rem; color: var(--muted); margin: 0; }
+.ok { color: var(--ok); font-weight: 600; }
+.bad { color: var(--bad); font-weight: 600; }
+.caixa { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--code-bg); font-size: 0.9rem; min-height: 44px; }
+
+/* Tabelas */
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+tr:last-child td { border-bottom: none; }
+.table-wrap table { min-width: 760px; }
+.aviso-celular { display: none; }
+@media (max-width: 760px) { .aviso-celular { display: block; } }
+
+/* Casos, entrevista */
+.cases { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.case { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.case h3 { font-size: 1rem; }
+.case .who { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.case p { font-size: 0.92rem; color: var(--muted); }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+details + details { margin-top: -8px; }
+summary { cursor: pointer; font-weight: 500; }
+details p { margin-top: 10px; color: var(--muted); font-size: 0.95rem; }
+
+/* Índice */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.filters button { display: inline-flex; align-items: center; gap: 8px; font-size: 0.82rem; background: var(--surface); color: var(--fg); border-radius: 999px; padding: 6px 12px; }
+.filters button::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--g); }
+.filters button[data-g=""] { --g: var(--fg); }
+.filters button[data-g=""]::before { display: none; }
+.filters button[aria-pressed="true"] { background: var(--surface); color: var(--fg); border-color: var(--g); box-shadow: inset 0 0 0 1px var(--g); font-weight: 600; }
+.filters .n { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.count { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); }
+ol#list { list-style: none; padding: 0; max-width: none; gap: 10px; }
+ol#list li[hidden] { display: none; }
+a.item {
+  display: grid; grid-template-columns: 3ch minmax(0, 1fr); gap: 4px 14px; text-decoration: none; color: inherit;
+  background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--g); border-radius: 12px; padding: 16px 18px;
+}
+a.item:hover { border-color: var(--fg); border-left-color: var(--g); }
+a.item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.item .num { font-family: var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; grid-row: span 4; }
+.item .name { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; }
+.item .tag { justify-self: start; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--g); }
+.item .desc { color: var(--muted); font-size: 0.93rem; }
+.item .pkg { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
+.g-cp { --g: var(--g-cp); } .g-dn { --g: var(--g-dn); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+main { max-width: 820px; gap: 44px; }
+header p { color: var(--muted); max-width: 64ch; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Caderno Poliglota</h1>
+    <p class="lede">O mesmo problema, em outros runtimes: o que vira erro de compilação, o que vira convenção e o que o runtime faz por você. Sempre em contraste com a JVM.</p>
+    <p>Cada exemplo tem uma demo executável na própria linguagem (Go, Rust, Kotlin, TypeScript e Python), que imprime cada afirmação com <code>OK</code> ou <code>FALHA</code>, e uma página com simulador, o código marcado, a comparação com a JVM e perguntas de entrevista. O padrão de cada exemplo aparece só como veículo, com link para o caderno onde ele mora.</p>
+    <p>Este é um de sete cadernos. A <a href="https://flaviolovatti.github.io/">Trilha dos cadernos</a> diz por onde começar e onde um continua o outro.</p>
+  </header>
+
+  <section aria-labelledby="cmp-h">
+    <h2 id="cmp-h">Mesmo problema, seis respostas</h2>
+    <p class="nota">Uma linha por linguagem, e a JVM como referência. Cada célula responde à pergunta da coluna: quem garante, o compilador, o runtime ou a convenção de quem escreve o código.</p>
+    <div class="table-wrap">
+    <table>
+    <thead><tr><th>Linguagem</th><th>Tarefas leves</th><th>Cancelamento</th><th>Corrida de dados</th><th>Tipos em runtime</th></tr></thead>
+    <tbody>
+    <tr><td><a href="compilada/01-go-goroutines.html">Go</a></td><td>Goroutine, scheduler M:N; sem dono se ninguém a espera</td><td>Convenção: o <code>context</code> precisa ser repassado</td><td>Convenção e race detector; não é provado</td><td>Interfaces carregam o tipo concreto em runtime</td></tr>
+    <tr><td><a href="compilada/02-rust-ownership.html">Rust</a></td><td>Threads do sistema; <code>async</code> sem runtime embutido (o executor é uma biblioteca)</td><td>Sem cancelamento embutido nas threads; um <code>Future</code> para quando deixa de ser consultado</td><td>Recusada pelo compilador, também através de um <code>.await</code></td><td>Sem reflexão; <code>dyn Any</code> guarda só o id do tipo</td></tr>
+    <tr><td><a href="compilada/03-kotlin-suspend.html">Kotlin</a></td><td>Coroutine como máquina de estados do compilador</td><td>Cooperativo; exige <code>ensureActive</code></td><td>Convenção; o compilador não rastreia estado compartilhado</td><td>Classes existem (JVM); genéricos apagados, exceto <code>reified</code> em função <code>inline</code></td></tr>
+    <tr><td><a href="dinamica/04-typescript-node.html">TypeScript e Node</a></td><td>Event loop de uma thread; I/O sem thread por chamada</td><td>Convenção, via <code>AbortSignal</code></td><td>Não existe numa thread; <code>worker_threads</code> não compartilham heap</td><td>Tipos somem, e o Node roda <code>.ts</code> sem checá-los; validação na borda é obrigatória</td></tr>
+    <tr><td><a href="dinamica/05-python-gil.html">Python</a></td><td><code>asyncio</code> para I/O; threads em paralelo só no build sem GIL</td><td>Convenção; <code>asyncio</code> cancela na espera</td><td>Convenção; o GIL não torna operações compostas atômicas</td><td>Anotações opcionais; <code>mypy</code> verifica por fora</td></tr>
+    <tr><td>JVM (Java)</td><td>Virtual threads sobre carriers; pinning em chamadas nativas</td><td><code>Thread.interrupt</code> e escopos estruturados</td><td>Convenção, com o modelo de memória</td><td>Tipos existem; sealed e <code>instanceof</code> funcionam</td></tr>
+    </tbody>
+    </table>
+    </div>
+    <p class="aviso-celular nota">No celular, a tabela rola para o lado dentro do quadro.</p>
+  </section>
+
+  <nav class="filters" aria-label="Filtrar por grupo">
+    <button type="button" data-g="" aria-pressed="true">Todos <span class="n">5</span></button>
+    <button type="button" class="g-cp" data-g="cp" aria-pressed="false">Concorrência compilada <span class="n">3</span></button>
+    <button type="button" class="g-dn" data-g="dn" aria-pressed="false">Runtimes dinâmicos <span class="n">2</span></button>
+  </nav>
+
+  <section aria-label="Exemplos em ordem crescente">
+    <p class="count" id="count" aria-live="polite">5 exemplos</p>
+    <ol id="list">
+      <li data-g="cp"><a class="item g-cp" href="compilada/01-go-goroutines.html"><span class="num">01</span><span class="name">Go: goroutines, select e vazamentos</span><span class="tag">Concorrência compilada</span><span class="desc">Goroutine sem dono que vaza para sempre, canal nil e default no select, o context que só chega se cada assinatura o carregar, preempção de um laço sem chamadas e a syscall que prende a thread, em contraste com o pinning.</span><span class="pkg">go/</span></a></li>
+      <li data-g="cp"><a class="item g-cp" href="compilada/02-rust-ownership.html"><span class="num">02</span><span class="name">Rust: ownership e Send/Sync</span><span class="tag">Concorrência compilada</span><span class="desc">Quatro corridas que o compilador recusa, o Rc que não atravessa um .await, RefCell e lock envenenado como a regra levada ao runtime, e o deadlock que compila.</span><span class="pkg">rust/ownership/</span></a></li>
+      <li data-g="cp"><a class="item g-cp" href="compilada/03-kotlin-suspend.html"><span class="num">03</span><span class="name">Kotlin: suspend e cancelamento cooperativo</span><span class="tag">Concorrência compilada</span><span class="desc">A máquina de estados que o compilador gera, conferida no bytecode, o laço que ignora o cancelamento, o catch que o engole, a limpeza com NonCancellable e Thread.sleep × delay numa thread só.</span><span class="pkg">kotlin/</span></a></li>
+      <li data-g="dn"><a class="item g-dn" href="dinamica/04-typescript-node.html"><span class="num">04</span><span class="name">TypeScript e Node: event loop e tipos apagados</span><span class="tag">Runtimes dinâmicos</span><span class="desc">A ordem entre nextTick, promessas e timers, o laço síncrono que atrasa tudo, o as que não valida, o parser na borda, o tipo com marca, a tipagem estrutural e o Node rodando .ts com erro de tipo.</span><span class="pkg">typescript/</span></a></li>
+      <li data-g="dn"><a class="item g-dn" href="dinamica/05-python-gil.html"><span class="num">05</span><span class="name">Python: GIL, processos e tipagem gradual</span><span class="tag">Runtimes dinâmicos</span><span class="desc">A mesma conta de CPU em threads e processos, com GIL e no build sem GIL, a anotação que o runtime não checa e o Any que atravessa uma função tipada.</span><span class="pkg">python/</span></a></li>
+    </ol>
+  </section>
+</main>
+<script>
+(() => {
+  const buttons = [...document.querySelectorAll('.filters button')];
+  const items = [...document.querySelectorAll('#list li')];
+  const count = document.getElementById('count');
+  function apply(g) {
+    let n = 0;
+    for (const li of items) { const show = !g || li.dataset.g === g; li.hidden = !show; if (show) n++; }
+    for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.g === g));
+    count.textContent = n + (n === 1 ? ' exemplo' : ' exemplos');
+    try { if (g) history.replaceState(null, '', '#' + g); else history.replaceState(null, '', location.pathname); } catch (e) {}
+  }
+  for (const b of buttons) b.addEventListener('click', () => apply(b.getAttribute('aria-pressed') === 'true' && b.dataset.g ? '' : b.dataset.g));
+  const h = location.hash.slice(1);
+  if (buttons.some(b => b.dataset.g === h && h)) apply(h);
+})();
+</script>
+</body>
+</html>

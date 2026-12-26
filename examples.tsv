@@ -1,0 +1,6 @@
+numero	id	titulo	pagina	comando
+01	go	Go: goroutines, select e vazamentos	docs/compilada/01-go-goroutines.html	cd go && go run ./cmd/demo
+02	rust	Rust: ownership e Send/Sync	docs/compilada/02-rust-ownership.html	cd rust/ownership && cargo run --quiet
+03	kotlin	Kotlin: suspend e cancelamento cooperativo	docs/compilada/03-kotlin-suspend.html	cd kotlin && ./mvnw -q compile exec:java
+04	typescript	TypeScript e Node: event loop e tipos apagados	docs/dinamica/04-typescript-node.html	cd typescript && npm ci && npm run demo
+05	python	Python: GIL, processos e tipagem gradual	docs/dinamica/05-python-gil.html	cd python && python3 -m gilpy.demo

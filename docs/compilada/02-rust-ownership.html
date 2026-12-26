@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rust: ownership e Send/Sync</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>/* Estilos do caderno poliglota, na mesma família visual dos outros cadernos (fontes, coluna, seções, simulador,
+   entrevista e casos). Acento oliva; no índice, oliva = concorrência compilada e azul-petróleo = runtimes dinâmicos. */
+:root {
+  --bg: #F4F5EE; --surface: #FFFFFF; --fg: #1D2116; --muted: #5B6250; --line: #DADFCB;
+  --accent: #5E7A1F; --accent-soft: #E7EDD3;
+  --g-cp: #5E7A1F; --g-dn: #0E7C78;
+  --ok: #1B8656; --ok-soft: #DDF1E6; --warn: #A86A00; --warn-soft: #F8EBCF; --bad: #C13838; --bad-soft: #F8E0E0;
+  --code-bg: #ECEFE2;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11140E; --surface: #1A1E16; --fg: #E8ECDC; --muted: #A3AB92; --line: #323A2A;
+    --accent: #B5D36B; --accent-soft: #263018; --g-cp: #B5D36B; --g-dn: #3CC6BF;
+    --ok: #3EC085; --ok-soft: #12301F; --warn: #E8B04A; --warn-soft: #3A2C10; --bad: #F26B6B; --bad-soft: #3A1717;
+    --code-bg: #151912;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11140E; --surface: #1A1E16; --fg: #E8ECDC; --muted: #A3AB92; --line: #323A2A;
+  --accent: #B5D36B; --accent-soft: #263018; --g-cp: #B5D36B; --g-dn: #3CC6BF;
+  --ok: #3EC085; --ok-soft: #12301F; --warn: #E8B04A; --warn-soft: #3A2C10; --bad: #F26B6B; --bad-soft: #3A1717;
+  --code-bg: #151912;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.6; margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 64px; }
+header { display: flex; flex-direction: column; gap: 14px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.15; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 700; letter-spacing: -0.02em; }
+h2 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
+h3 { font-size: 1.1rem; font-weight: 500; }
+p { margin: 0; max-width: 68ch; }
+ul, ol { margin: 0; padding-left: 1.2em; max-width: 68ch; display: flex; flex-direction: column; gap: 6px; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin: 0; }
+.lede { font-size: 1.1rem; color: var(--muted); }
+.nota { color: var(--muted); font-size: 0.92rem; }
+code { font-family: var(--font-mono); font-size: 0.88em; }
+p code, li code, td code, summary code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+code, pre { font-variant-ligatures: none; }
+a { color: var(--accent); }
+
+.series { display: flex; flex-wrap: wrap; gap: 6px 16px; font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); }
+.series a { color: var(--muted); text-decoration: none; border-bottom: 1px solid var(--line); }
+.series a:hover { color: var(--fg); }
+.series [aria-current] { color: var(--fg); border-bottom: 2px solid var(--accent); }
+
+pre {
+  tab-size: 4;
+  margin: 0; background: var(--code-bg); border-radius: 10px; padding: 16px 18px; overflow-x: auto;
+  font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.6; min-width: 0;
+}
+pre.saida { border-left: 4px solid var(--accent); }
+.file-tag { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; margin-bottom: -10px; }
+
+/* Simuladores */
+.sim { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.controles { display: flex; flex-wrap: wrap; gap: 8px; }
+button {
+  font: 500 0.88rem var(--font-body); padding: 8px 14px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: transparent; color: var(--fg);
+}
+button:hover { border-color: var(--accent); }
+button.primario, button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, summary:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 640px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.faixa { display: flex; flex-wrap: wrap; gap: 4px; min-height: 28px; align-items: center; }
+.dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--line); }
+.dot.viva { background: var(--bad); }
+.dot.pronta { background: var(--ok); }
+.dot.ativa { background: var(--accent); }
+.rotulo { font-size: 0.8rem; color: var(--muted); margin: 0; }
+.ok { color: var(--ok); font-weight: 600; }
+.bad { color: var(--bad); font-weight: 600; }
+.caixa { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--code-bg); font-size: 0.9rem; min-height: 44px; }
+
+/* Tabelas */
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+tr:last-child td { border-bottom: none; }
+.table-wrap table { min-width: 760px; }
+.aviso-celular { display: none; }
+@media (max-width: 760px) { .aviso-celular { display: block; } }
+
+/* Casos, entrevista */
+.cases { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.case { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.case h3 { font-size: 1rem; }
+.case .who { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.case p { font-size: 0.92rem; color: var(--muted); }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+details + details { margin-top: -8px; }
+summary { cursor: pointer; font-weight: 500; }
+details p { margin-top: 10px; color: var(--muted); font-size: 0.95rem; }
+
+/* Índice */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.filters button { display: inline-flex; align-items: center; gap: 8px; font-size: 0.82rem; background: var(--surface); color: var(--fg); border-radius: 999px; padding: 6px 12px; }
+.filters button::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--g); }
+.filters button[data-g=""] { --g: var(--fg); }
+.filters button[data-g=""]::before { display: none; }
+.filters button[aria-pressed="true"] { background: var(--surface); color: var(--fg); border-color: var(--g); box-shadow: inset 0 0 0 1px var(--g); font-weight: 600; }
+.filters .n { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.count { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); }
+ol#list { list-style: none; padding: 0; max-width: none; gap: 10px; }
+ol#list li[hidden] { display: none; }
+a.item {
+  display: grid; grid-template-columns: 3ch minmax(0, 1fr); gap: 4px 14px; text-decoration: none; color: inherit;
+  background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--g); border-radius: 12px; padding: 16px 18px;
+}
+a.item:hover { border-color: var(--fg); border-left-color: var(--g); }
+a.item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.item .num { font-family: var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; grid-row: span 4; }
+.item .name { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; }
+.item .tag { justify-self: start; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--g); }
+.item .desc { color: var(--muted); font-size: 0.93rem; }
+.item .pkg { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
+.g-cp { --g: var(--g-cp); } .g-dn { --g: var(--g-dn); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+<nav class="series" aria-label="Exemplos"><a href="../index.html">Todos os exemplos</a><a href="01-go-goroutines.html">01 · Go</a><a href="02-rust-ownership.html" aria-current="page">02 · Rust</a><a href="03-kotlin-suspend.html">03 · Kotlin</a><a href="../dinamica/04-typescript-node.html">04 · TypeScript</a><a href="../dinamica/05-python-gil.html">05 · Python</a></nav>
+<span class="eyebrow">Poliglota · exemplo 02 · concorrência compilada</span>
+<h1>Rust: ownership e Send/Sync</h1>
+<p class="lede">Quais bugs de concorrência o compilador recusa antes de rodar, inclusive através de um <code>.await</code>, e o que continua sendo responsabilidade sua.</p>
+</header>
+
+<section aria-labelledby="sim-h">
+<h2 id="sim-h">O que o compilador decide, e o que fica para o runtime</h2>
+<div class="sim">
+<p class="nota">Escolha um caso. À esquerda, o que o compilador responde; à direita, o que acontece depois que o código compila.</p>
+<div class="controles" id="casos"></div>
+<div class="grid2">
+  <div><p class="rotulo">compilação</p><div id="compila" class="caixa"></div></div>
+  <div><p class="rotulo">execução</p><div id="execucao" class="caixa"></div></div>
+</div>
+</div>
+</section>
+
+<section aria-labelledby="recusa-h">
+<h2 id="recusa-h">Quatro programas que o compilador recusa</h2>
+<p>Cada valor em Rust tem um dono. Mover um valor transfere a propriedade, e usar o valor depois disso é erro de compilação. Empréstimos seguem uma regra: muitas referências imutáveis ou uma mutável, nunca as duas. Sobre isso, duas <em>traits</em> automáticas dizem o que pode cruzar threads: <code>Send</code> é o que pode ser movido para outra thread, e <code>Sync</code> é o que pode ser referenciado de várias threads ao mesmo tempo. Uma corrida de dados exige compartilhar e escrever ao mesmo tempo, e isso, sem sincronização, não compila.</p>
+<p>Os quatro primeiros exemplos abaixo são <code>compile_fail</code>: o <code>rustdoc</code> verifica que cada um <em>não compila</em>, e o teste falha se algum passar a compilar. Os dois últimos são o contraste: compilam, e o teste confirma.</p>
+<span class="file-tag">rust/ownership/src/lib.rs</span>
+<pre><code class="lang-rust">/// Exemplos de compilação. Cada bloco `compile_fail` tem de ser recusado pelo rustc.
+///
+/// Usar um valor depois de movê-lo para uma thread:
+/// ```compile_fail
+/// let v = vec![1, 2, 3];
+/// let h = std::thread::spawn(move || v.len());
+/// println!("{:?}", v);
+/// h.join().unwrap();
+/// ```
+///
+/// `Rc` não é `Send`, então não cruza a fronteira de uma thread:
+/// ```compile_fail
+/// use std::rc::Rc;
+/// let rc = Rc::new(1);
+/// std::thread::spawn(move || println!("{rc}")).join().unwrap();
+/// ```
+///
+/// Duas threads alterando o mesmo inteiro sem sincronização:
+/// ```compile_fail
+/// let mut n = 0;
+/// std::thread::scope(|s| {
+///     s.spawn(|| n += 1);
+///     s.spawn(|| n += 1);
+/// });
+/// ```
+///
+/// `Receiver` é `Send` mas não `Sync`; por isso precisa de `Mutex` para ser compartilhado:
+/// ```compile_fail
+/// fn exige_sync&lt;T: Sync&gt;() {}
+/// exige_sync::&lt;std::sync::mpsc::Receiver&lt;i32&gt;&gt;();
+/// ```
+///
+/// O mesmo `Receiver` dentro de `Arc&lt;Mutex&lt;_&gt;&gt;` é `Sync`, e compila:
+/// ```
+/// use std::sync::{Arc, Mutex, mpsc::Receiver};
+/// fn exige_sync&lt;T: Sync&gt;() {}
+/// exige_sync::&lt;Arc&lt;Mutex&lt;Receiver&lt;i32&gt;&gt;&gt;&gt;();
+/// ```
+///
+/// `thread::scope` empresta dados da pilha sem copiar, e compila:
+/// ```
+/// let dados = vec![1, 2, 3];
+/// std::thread::scope(|s| {
+///     s.spawn(|| assert_eq!(dados.len(), 3));
+/// });
+/// ```</code></pre>
+</section>
+
+<section aria-labelledby="pool-h">
+<h2 id="pool-h">Um pool de workers que compila</h2>
+<p>O código correto usa <code>Arc&lt;Mutex&lt;Receiver&gt;&gt;</code>. O <code>Receiver</code> é <code>Send</code>, mas não <code>Sync</code>, então precisa de um mutex para ser compartilhado entre os workers. <code>thread::scope</code> deixa as threads usarem dados da pilha sem copiar, porque o escopo garante que elas terminam antes.</p>
+<span class="file-tag">rust/ownership/src/lib.rs</span>
+<pre><code class="lang-rust">/// Processa `items` em `workers` threads. `Receiver` é `Send` mas não `Sync`,
+/// então ele vai dentro de `Arc&lt;Mutex&lt;_&gt;&gt;`: `Arc&lt;Receiver&lt;_&gt;&gt;` nem compila.
+pub fn process_all&lt;T, R, F&gt;(items: Vec&lt;T&gt;, workers: usize, f: F) -&gt; Vec&lt;R&gt;
+where
+    T: Send,
+    R: Send,
+    F: Fn(T) -&gt; R + Sync,
+{
+    assert!(workers &gt;= 1, "workers deve ser &gt;= 1");
+    let (job_tx, job_rx) = channel::&lt;T&gt;();
+    let job_rx = Arc::new(Mutex::new(job_rx));
+    let (res_tx, res_rx) = channel::&lt;R&gt;();
+
+    thread::scope(|s| {
+        for _ in 0..workers {
+            let rx = Arc::clone(&amp;job_rx);
+            let tx = res_tx.clone();
+            let f = &amp;f;
+            s.spawn(move || {
+                loop {
+                    // O lock só segura durante o recv; o processamento acontece fora dele.
+                    let job = rx.lock().expect("lock envenenado").recv();
+                    let Ok(item) = job else { break };
+                    if tx.send(f(item)).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+        drop(res_tx);
+        for item in items {
+            job_tx.send(item).expect("workers pararam cedo");
+        }
+        drop(job_tx);
+    });
+
+    res_rx.iter().collect()
+}</code></pre>
+<pre class="saida"><code>== 1. Pool com Send e Sync
+OK     process_all entrega todos os resultados de 3 workers</code></pre>
+</section>
+
+<section aria-labelledby="await-h">
+<h2 id="await-h">O <code>Send</code> através de um <code>.await</code></h2>
+<p>Um <code>async</code> em Rust é uma máquina de estados gerada pelo compilador, como a <code>suspend</code> do Kotlin: o que está vivo numa pausa vira campo do <code>Future</code>. Um executor que move tarefas entre threads, como o <code>tokio::spawn</code>, exige que o <code>Future</code> seja <code>Send</code>, e o compilador confere isso campo a campo. É onde mais gente encontra o <code>Send</code> na prática.</p>
+<span class="file-tag">rust/ownership/src/lib.rs</span>
+<pre><code class="lang-rust">/// Uma tarefa assíncrona que vai para outra thread precisa ser `Send`, e o compilador confere
+/// isso através de cada `.await`: o que está vivo na pausa vira campo do `Future`.
+/// `exige_send` faz o papel do `tokio::spawn`, que pede `F: Future + Send + 'static`.
+///
+/// Um `Rc` vivo através de um `.await` torna o `Future` não `Send`:
+/// ```compile_fail
+/// use std::rc::Rc;
+/// fn exige_send&lt;F: std::future::Future + Send&gt;(_: F) {}
+/// exige_send(async {
+///     let rc = Rc::new(1);
+///     std::future::ready(()).await;
+///     println!("{rc}");
+/// });
+/// ```
+///
+/// O `MutexGuard` também não é `Send`; segurar o lock através de um `.await` não compila:
+/// ```compile_fail
+/// use std::sync::Mutex;
+/// fn exige_send&lt;F: std::future::Future + Send&gt;(_: F) {}
+/// let m = Mutex::new(0);
+/// exige_send(async {
+///     let g = m.lock().unwrap();
+///     std::future::ready(()).await;
+///     drop(g);
+/// });
+/// ```
+///
+/// Soltar o `Rc` antes do `.await` resolve, e compila:
+/// ```
+/// use std::rc::Rc;
+/// fn exige_send&lt;F: std::future::Future + Send&gt;(_: F) {}
+/// exige_send(async {
+///     {
+///         let rc = Rc::new(1);
+///         println!("{rc}");
+///     }
+///     std::future::ready(()).await;
+/// });
+/// ```</code></pre>
+<p>O tamanho do <code>Future</code> mostra a máquina de estados sem precisar de executor: o buffer que atravessa a pausa vira parte dele, e o que é solto antes não.</p>
+<span class="file-tag">rust/ownership/src/futuro.rs</span>
+<pre><code class="lang-rust">/// Um buffer de 1 KiB vivo através do `.await`: o `Future` precisa guardá-lo.
+pub fn tamanho_com_buffer_vivo() -&gt; usize {
+    let futuro = async {
+        let buf = [7u8; 1024];
+        std::future::ready(()).await;
+        buf[0]
+    };
+    std::mem::size_of_val(&amp;futuro)
+}
+
+/// O mesmo buffer, usado e solto antes do `.await`: só o resultado atravessa a pausa.
+pub fn tamanho_com_buffer_solto() -&gt; usize {
+    let futuro = async {
+        let x = {
+            let buf = [7u8; 1024];
+            buf[0]
+        };
+        std::future::ready(()).await;
+        x
+    };
+    std::mem::size_of_val(&amp;futuro)
+}</code></pre>
+<pre class="saida"><code>== 5. async é uma máquina de estados
+OK     um buffer vivo através do .await vira parte do Future (1 KiB ou mais)
+OK     solto antes do .await, o buffer não ocupa o Future</code></pre>
+</section>
+
+<section aria-labelledby="runtime-h">
+<h2 id="runtime-h">Quando a regra vai para o runtime: <code>RefCell</code> e lock envenenado</h2>
+<p>O <code>RefCell</code> leva a mesma regra de empréstimo para a execução. Ele não recusa o código na compilação: recusa o segundo empréstimo mutável quando ele acontece, e o <code>try_borrow_mut</code> devolve o erro em vez de entrar em pânico.</p>
+<span class="file-tag">rust/ownership/src/borrow.rs</span>
+<pre><code class="lang-rust">/// Tenta um segundo empréstimo mutável enquanto o primeiro está vivo.
+/// Devolve `true` se o runtime recusou (BorrowMutError), sem pânico.
+pub fn segundo_emprestimo_recusado() -&gt; bool {
+    let celula = RefCell::new(0);
+    let _primeiro = celula.borrow_mut();
+    celula.try_borrow_mut().is_err()
+}
+
+/// Com o empréstimo liberado, a mesma operação funciona.
+pub fn depois_de_liberar_funciona() -&gt; bool {
+    let celula = RefCell::new(0);
+    {
+        let mut v = celula.borrow_mut();
+        *v += 1;
+    }
+    celula.try_borrow_mut().is_ok()
+}</code></pre>
+<p>Um <code>Mutex</code> também guarda um estado de falha. Se uma thread entra em pânico segurando o lock, o lock fica envenenado (<em>poisoned</em>), e a próxima tentativa de lock devolve erro: quem pega o lock fica sabendo que o dado pode ter ficado pela metade. A demo silencia a mensagem de pânico só durante esse cenário.</p>
+<span class="file-tag">rust/ownership/src/poison.rs</span>
+<pre><code class="lang-rust">/// Uma thread entra em pânico com o lock travado. Devolve se a próxima tentativa
+/// de lock vem marcada como envenenada.
+pub fn lock_envenenado_apos_panico() -&gt; bool {
+    let m = Arc::new(Mutex::new(0));
+    let m2 = Arc::clone(&amp;m);
+    let _ = thread::spawn(move || {
+        let _guard = m2.lock().unwrap();
+        panic!("falha no meio da atualização");
+    })
+    .join();
+    m.lock().is_err()
+}</code></pre>
+<pre class="saida"><code>== 2. Empréstimo conferido em runtime (RefCell)
+OK     segundo borrow_mut recusado em runtime, sem erro de compilação
+OK     depois de liberar o primeiro empréstimo, a operação funciona</code></pre>
+<pre class="saida"><code>== 3. Mutex envenenado
+OK     lock fica envenenado quando a thread entra em pânico segurando o lock</code></pre>
+</section>
+
+<section aria-labelledby="dead-h">
+<h2 id="dead-h">O deadlock que compila</h2>
+<p>O Rust não impede deadlock. O exemplo abaixo compila, roda e trava, porque as duas threads pegam os locks em ordem invertida. A demo usa um prazo de espera para observar o impasse sem travar a execução.</p>
+<span class="file-tag">rust/ownership/src/deadlock.rs</span>
+<pre><code class="lang-rust">/// Duas threads pegam locks em ordens opostas. Devolve `true` se ambas ficaram
+/// sem conseguir o segundo lock dentro do prazo (impasse observado).
+///
+/// As duas seguram o primeiro lock até que as duas tentativas terminem (segunda
+/// barreira). Sem isso, uma thread soltaria o lock e a outra conseguiria pegá-lo.
+pub fn impasse_observado() -&gt; bool {
+    let a = Arc::new(Mutex::new(0));
+    let b = Arc::new(Mutex::new(0));
+    let antes_de_tentar = Arc::new(Barrier::new(2));
+    let depois_de_tentar = Arc::new(Barrier::new(2));
+
+    let (a1, b1) = (Arc::clone(&amp;a), Arc::clone(&amp;b));
+    let (ia, fa) = (Arc::clone(&amp;antes_de_tentar), Arc::clone(&amp;depois_de_tentar));
+    let t1 = thread::spawn(move || {
+        let _primeiro = a1.lock().unwrap();
+        ia.wait();
+        let conseguiu = tentar_por(&amp;b1, Duration::from_millis(300)).is_some();
+        fa.wait();
+        conseguiu
+    });
+
+    let (a2, b2) = (Arc::clone(&amp;a), Arc::clone(&amp;b));
+    let (ib, fb) = (Arc::clone(&amp;antes_de_tentar), Arc::clone(&amp;depois_de_tentar));
+    let t2 = thread::spawn(move || {
+        let _primeiro = b2.lock().unwrap();
+        ib.wait();
+        let conseguiu = tentar_por(&amp;a2, Duration::from_millis(300)).is_some();
+        fb.wait();
+        conseguiu
+    });
+
+    let conseguiu1 = t1.join().unwrap();
+    let conseguiu2 = t2.join().unwrap();
+    !conseguiu1 &amp;&amp; !conseguiu2
+}</code></pre>
+<pre class="saida"><code>== 4. Deadlock: o compilador não impede
+OK     ordem invertida de locks deixa as duas threads sem progresso</code></pre>
+</section>
+
+<section aria-labelledby="jvm-h">
+<h2 id="jvm-h">Na JVM</h2>
+<p><strong>A mesma corrida compila sem aviso.</strong> Em Java, <code>synchronized</code> e <code>ReentrantLock</code> são convenção: se você esquecer o bloco, o compilador não diz nada, e a corrida aparece em produção, quando aparece. O <code>synchronized</code> libera o monitor mesmo quando há exceção; o <code>ReentrantLock</code> exige um <code>finally</code>. Em nenhum dos dois o estado parcialmente atualizado vira uma marcação de falha, como o envenenamento.</p>
+<p><strong>A disciplina, em Java, é de projeto.</strong> Imutabilidade e confinamento resolvem o mesmo problema sem ajuda do compilador: <a href="https://flaviolovatti.github.io/design-pattern-learning/concurrency/46-immutability.html">Imutabilidade, confinamento e locks (design-pattern-learning, 46)</a>. Em Rust, o compilador força a disciplina; em troca, o código fica mais verboso e o aprendizado demora mais.</p>
+<p><strong>Sem coletor de lixo.</strong> Quem libera a memória é o dono, no fim do escopo. Não há pausa de GC, e também não há como compartilhar um objeto entre threads sem dizer, no tipo, quem é o dono (<code>Arc</code>) e como se sincroniza (<code>Mutex</code>, <code>RwLock</code>, atômicos).</p>
+</section>
+
+<section aria-labelledby="lim-h">
+<h2 id="lim-h">Limites</h2>
+<ul>
+<li>Deadlock, ordem de locks e lógica errada continuam sendo responsabilidade sua.</li>
+<li><code>unsafe</code> desliga parte das garantias por design. Não aparece aqui, mas é a saída de emergência que a própria biblioteca padrão usa por baixo de <code>Mutex</code> e <code>Arc</code>.</li>
+<li>O envenenamento é uma marcação, não uma proteção: quem chama <code>unwrap</code> no lock transforma a marcação em pânico.</li>
+<li>O compilador recusa também código correto que não consegue provar. Às vezes a saída é reestruturar os dados, e não convencer o compilador.</li>
+</ul>
+</section>
+
+<section aria-labelledby="near-h">
+<h2 id="near-h">Vizinhos</h2>
+<ul>
+<li><a href="https://flaviolovatti.github.io/design-pattern-learning/concurrency/46-immutability.html">Imutabilidade, confinamento e locks (design-pattern-learning, 46)</a>: a mesma disciplina, sem o compilador para cobrar.</li>
+<li><a href="03-kotlin-suspend.html">03 · Kotlin</a>: outra máquina de estados gerada pelo compilador, a da função <code>suspend</code>.</li>
+<li><a href="../dinamica/05-python-gil.html">05 · Python</a>: o paralelismo sem GIL e as corridas que ele passa a expor.</li>
+</ul>
+</section>
+
+<section aria-labelledby="mkt-h">
+<h2 id="mkt-h">Como o mercado usa</h2>
+<div class="cases">
+<div class="case"><span class="who">Mozilla</span><h3>Estilo de CSS em paralelo no Firefox</h3><p>O Stylo, o sistema de estilos do Firefox Quantum, calcula o estilo da página em paralelo, em Rust. Tentativas anteriores de paralelizar esse código em C++ foram abandonadas pela dificuldade de evitar corridas; com <code>Send</code> e <code>Sync</code>, o compilador passou a recusar as que antes só apareciam em produção.</p></div>
+<div class="case"><span class="who">Discord</span><h3>Sem coletor, sem pausa</h3><p>O serviço que guarda quais mensagens cada usuário leu saiu do Go para o Rust. Em Go, o coletor de lixo causava picos de latência periódicos num cache enorme em memória; em Rust, a memória é liberada pelo dono, e os picos sumiram.</p></div>
+<div class="case"><span class="who">Android</span><h3>Menos falhas de memória no código novo</h3><p>O Google passou a escrever código novo do Android em linguagens com segurança de memória, Rust entre elas, e publicou que a fatia de vulnerabilidades de memória caiu de 76% em 2019 para 24% em 2024. O código antigo em C++ ficou; o novo, não, e a média caiu.</p></div>
+</div>
+<p class="nota">Para ler: o capítulo <a href="https://doc.rust-lang.org/book/ch16-00-concurrency.html">Fearless Concurrency</a> do livro oficial, a documentação de <a href="https://doc.rust-lang.org/std/sync/struct.Mutex.html"><code>std::sync::Mutex</code></a> (envenenamento) e o capítulo de <a href="https://rust-lang.github.io/async-book/">async</a>.</p>
+</section>
+
+<section aria-labelledby="iv-h">
+<h2 id="iv-h">Perguntas que aparecem em entrevista</h2>
+<details><summary>Qual a diferença entre <code>Send</code> e <code>Sync</code>?</summary><p><code>Send</code> diz que o valor pode ser movido para outra thread. <code>Sync</code> diz que <code>&amp;T</code> pode ser usado de várias threads ao mesmo tempo. <code>Receiver</code> é <code>Send</code>, mas não <code>Sync</code>; <code>Mutex&lt;T&gt;</code> é <code>Sync</code> se <code>T</code> for <code>Send</code>.</p></details>
+<details><summary>Por que <code>Rc</code> não pode ser enviado para outra thread?</summary><p>Porque o contador de referências do <code>Rc</code> não é atômico. Duas threads incrementando o contador ao mesmo tempo corrompem a contagem. <code>Arc</code> usa contador atômico e por isso é <code>Send</code>.</p></details>
+<details><summary>Por que segurar um <code>MutexGuard</code> através de um <code>.await</code> não compila no <code>tokio::spawn</code>?</summary><p>Porque o guard fica guardado no <code>Future</code> durante a pausa, e o <code>MutexGuard</code> da biblioteca padrão não é <code>Send</code>: o lock precisa ser liberado pela mesma thread que o pegou. A saída é soltar o lock antes do <code>.await</code>, ou usar um mutex assíncrono quando o lock precisa atravessar a pausa.</p></details>
+<details><summary>O <code>RefCell</code> viola a regra de empréstimo?</summary><p>Não. Ele move a checagem para a execução. Uma violação gera erro ou pânico em vez de erro de compilação. A regra continua valendo, só que é checada depois.</p></details>
+<details><summary>O que é um lock envenenado, e o que fazer com ele?</summary><p>É o <code>Mutex</code> de uma thread que entrou em pânico segurando o lock: o dado pode ter ficado pela metade. O próximo <code>lock()</code> devolve erro; dá para recuperar o dado com <code>into_inner</code> e decidir se ele é válido, ou propagar a falha.</p></details>
+<details><summary>Se o código compila, ele está livre de bugs de concorrência?</summary><p>Livre de corrida de dados, sim, fora de <code>unsafe</code>. De deadlock, ordem errada de operações e corrida de lógica (duas operações corretas em sequência errada), não; a demo mostra um deadlock que compila.</p></details>
+<details><summary>Como a mesma garantia é obtida em Java?</summary><p>Por disciplina: imutabilidade, confinamento numa thread e locks bem posicionados. Ferramentas ajudam a achar corridas em teste, mas nada impede que um campo compartilhado sem sincronização compile.</p></details>
+</section>
+
+<section aria-labelledby="run-h">
+<h2 id="run-h">Rodando o exemplo</h2>
+<pre><code>cd rust/ownership
+cargo test                              # inclui os compile_fail da documentação
+cargo clippy --all-targets -- -D warnings
+cargo run</code></pre>
+<p class="nota">Saída real da demo nesta execução:</p>
+<pre class="saida"><code>== 1. Pool com Send e Sync
+OK     process_all entrega todos os resultados de 3 workers
+
+== 2. Empréstimo conferido em runtime (RefCell)
+OK     segundo borrow_mut recusado em runtime, sem erro de compilação
+OK     depois de liberar o primeiro empréstimo, a operação funciona
+
+== 3. Mutex envenenado
+OK     lock fica envenenado quando a thread entra em pânico segurando o lock
+
+== 4. Deadlock: o compilador não impede
+OK     ordem invertida de locks deixa as duas threads sem progresso
+
+== 5. async é uma máquina de estados
+OK     um buffer vivo através do .await vira parte do Future (1 KiB ou mais)
+OK     solto antes do .await, o buffer não ocupa o Future
+
+== Veredictos
+OK     process_all entrega todos os resultados de 3 workers
+OK     segundo borrow_mut recusado em runtime, sem erro de compilação
+OK     depois de liberar o primeiro empréstimo, a operação funciona
+OK     lock fica envenenado quando a thread entra em pânico segurando o lock
+OK     ordem invertida de locks deixa as duas threads sem progresso
+OK     um buffer vivo através do .await vira parte do Future (1 KiB ou mais)
+OK     solto antes do .await, o buffer não ocupa o Future
+resultado: todos os veredictos conferem</code></pre>
+</section>
+</main>
+<script>
+(function () {
+  var casos = [
+    { rotulo: 'Usar valor depois de mover para thread',
+      compila: '<span class="bad">não compila</span>: o valor foi movido para a closure da thread e não pode mais ser usado aqui.',
+      execucao: 'Nada roda: o compilador recusou o programa.' },
+    { rotulo: 'Enviar Rc para outra thread',
+      compila: '<span class="bad">não compila</span>: Rc não implementa Send.',
+      execucao: 'Nada roda: o contador de referências do Rc não é atômico.' },
+    { rotulo: 'Duas threads alterando o mesmo inteiro',
+      compila: '<span class="bad">não compila</span>: duas mutações do mesmo valor, sem sincronização.',
+      execucao: 'Nada roda: a corrida nem chega a existir.' },
+    { rotulo: 'Rc vivo através de um .await',
+      compila: '<span class="bad">não compila</span>: o Future guarda o Rc na pausa, e um Future com Rc não é Send.',
+      execucao: 'Nada roda: o executor nunca recebe a tarefa que mudaria de thread no meio.' },
+    { rotulo: 'Receiver dentro de Arc<Mutex>',
+      compila: '<span class="ok">compila</span>: Mutex torna o Receiver compartilhável.',
+      execucao: 'Os workers se revezam no lock, e um job vai para um worker por vez.' },
+    { rotulo: 'Segundo borrow_mut no RefCell',
+      compila: '<span class="ok">compila</span>: o compilador não conhece a regra em runtime.',
+      execucao: '<span class="bad">recusado</span> em runtime: try_borrow_mut devolve BorrowMutError enquanto o primeiro empréstimo vive.' },
+    { rotulo: 'Thread panica com o lock travado',
+      compila: '<span class="ok">compila</span>.',
+      execucao: '<span class="bad">lock envenenado</span>: a próxima tentativa de lock devolve erro.' },
+    { rotulo: 'Ordem invertida de locks',
+      compila: '<span class="ok">compila</span>: nenhuma regra de compilação fala de ordem de locks.',
+      execucao: '<span class="bad">impasse</span>: as duas threads esperam uma pela outra para sempre.' }
+  ];
+  var box = document.getElementById('casos');
+  var compila = document.getElementById('compila');
+  var execucao = document.getElementById('execucao');
+  casos.forEach(function (c, i) {
+    var b = document.createElement('button');
+    b.textContent = c.rotulo;
+    b.addEventListener('click', function () {
+      Array.prototype.forEach.call(box.children, function (x) { x.classList.remove('primario'); });
+      b.classList.add('primario');
+      compila.innerHTML = c.compila;
+      execucao.innerHTML = c.execucao;
+    });
+    box.appendChild(b);
+    if (i === 0) b.click();
+  });
+})();
+</script>
+</body>
+</html>

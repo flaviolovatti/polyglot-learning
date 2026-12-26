@@ -1,0 +1,19 @@
+{
+  "name": "typed-events",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Event loop, tipagem estrutural e validação em runtime em TypeScript e Node (04 do polyglot-learning)",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "demo": "npm run build && node dist/src/demo.js",
+    "test": "npm run build && node --test dist/test/events.test.js dist/test/structural.test.js"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2",
+    "@types/node": "26.6.12"
+  }
+}
