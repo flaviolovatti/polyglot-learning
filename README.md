@@ -19,7 +19,7 @@ Este caderno é um de sete, e cada um tem o seu recorte:
 - [**api-design-learning**](https://github.com/flaviolovatti/api-design-learning): o contrato de uma API visto de fora (recursos, formatos, semântica HTTP, gRPC e GraphQL, erros e evolução).
 - [**security-learning**](https://github.com/flaviolovatti/security-learning): o que pode dar errado de propósito (identidade e tokens, identidade de workload, chaves e segredos, ameaças e cadeia de suprimentos).
 - [**modern-java-learning**](https://github.com/flaviolovatti/modern-java-learning): o que a JVM faz por baixo do código (threads, medição, coleta de lixo, startup e acesso nativo).
-- **polyglot-learning** (este caderno): o que muda quando o runtime ou o sistema de tipos é outro, sempre em contraste com a JVM.
+- **polyglot-learning** (este caderno): o que muda quando o runtime ou o sistema de tipos é outro, em Go, Rust, Kotlin, TypeScript e Python, sempre em contraste com a JVM.
 
 Quando um tema aparece em mais de um caderno, ele tem uma casa, onde recebe o tratamento completo. Nos outros fica uma seção curta, com link para a casa. Os vizinhos de cada exemplo, inclusive os de outros cadernos, estão na seção *Vizinhos* de cada página.
 
