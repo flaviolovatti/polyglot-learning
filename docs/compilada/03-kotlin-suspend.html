@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Kotlin: suspend e cancelamento cooperativo</title>
+<title>Kotlin: suspend, cancelamento e escopo estruturado</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
@@ -151,8 +151,8 @@ a.item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 <header>
 <nav class="series" aria-label="Exemplos"><a href="../index.html">Todos os exemplos</a><a href="01-go-goroutines.html">01 · Go</a><a href="02-rust-ownership.html">02 · Rust</a><a href="03-kotlin-suspend.html" aria-current="page">03 · Kotlin</a><a href="../dinamica/04-typescript-node.html">04 · TypeScript</a><a href="../dinamica/05-python-gil.html">05 · Python</a></nav>
 <span class="eyebrow">Poliglota · exemplo 03 · concorrência compilada</span>
-<h1>Kotlin: suspend e cancelamento cooperativo</h1>
-<p class="lede">Como uma função <code>suspend</code> pausa sem bloquear thread nenhuma, e por que o cancelamento só funciona se o código colaborar.</p>
+<h1>Kotlin: suspend, cancelamento e escopo estruturado</h1>
+<p class="lede">Como uma função <code>suspend</code> pausa sem bloquear thread nenhuma, por que o cancelamento só funciona se o código colaborar, e o que acontece com os irmãos quando uma coroutine falha.</p>
 </header>
 
 <section aria-labelledby="sim-h">
@@ -312,16 +312,153 @@ OK     delay libera a thread e a outra coroutine roda durante a espera</code></p
 <p>Por isso código bloqueante dentro de coroutine vai para <code>Dispatchers.IO</code>, um pool que cresce para isso. Sobre a JVM atual, há outra saída: um dispatcher em cima de um executor de virtual threads (<code>Executors.newVirtualThreadPerTaskExecutor().asCoroutineDispatcher()</code>), onde o bloqueio passa a ser barato.</p>
 </section>
 
+<section aria-labelledby="falha-h">
+<h2 id="falha-h">A falha de um filho: no Kotlin, o escopo estruturado é o padrão</h2>
+<p>No Java, o escopo estruturado é uma API que se abre quando se quer: um <code>StructuredTaskScope</code> garante que as subtarefas terminam antes do bloco, e fora dele as tarefas são independentes (<a href="https://flaviolovatti.github.io/modern-java-learning/concorrencia/02-structured-concurrency.html">Structured concurrency e scoped values (modern-java-learning, 02)</a> é a casa do conceito). No Kotlin é o contrário: toda coroutine nasce dentro de um <code>Job</code> pai, e a falha sobe pela hierarquia. Sem pai, só pedindo (o <code>GlobalScope</code>, que fica fora desta página de propósito). As regras cabem em quatro linhas.</p>
+<ul>
+<li>Num <code>coroutineScope</code>, a falha de um filho cancela os irmãos e a exceção chega a quem chamou o escopo.</li>
+<li>Um <code>supervisorScope</code> não repassa: os irmãos seguem, e quem trata a falha é o próprio filho.</li>
+<li>O <code>launch</code> que falha avisa o pai na hora. O <code>async</code> também avisa o pai, a menos que o pai seja um supervisor; aí a exceção fica guardada no <code>Deferred</code> e só aparece no <code>await</code>.</li>
+<li>O <code>CoroutineExceptionHandler</code> só vale onde a exceção termina: numa raiz, ou num filho direto de um <code>supervisorScope</code>. Instalado num filho de <code>coroutineScope</code>, nunca é chamado.</li>
+</ul>
+<span class="file-tag">kotlin/src/main/kotlin/kotlinpipe/Escopo.kt</span>
+<pre><code class="lang-kotlin">/**
+ * Dois filhos num coroutineScope. B falha aos 20 ms; A ainda teria 500 ms de trabalho.
+ * A exceção sobe pelo Job: o escopo cancela A e relança a exceção para quem chamou.
+ */
+suspend fun irmaosEmCoroutineScope(registro: MutableList&lt;String&gt;): String =
+    try {
+        coroutineScope {
+            launch {
+                try {
+                    delay(500)
+                    registro += "A terminou"
+                } catch (e: CancellationException) {
+                    registro += "A cancelada"
+                    throw e // quem captura CancellationException relança
+                }
+            }
+            launch {
+                delay(20)
+                throw IllegalStateException("B falhou")
+            }
+        }
+        "o escopo terminou normalmente"
+    } catch (e: IllegalStateException) {
+        "o chamador recebeu: ${e.message}"
+    }</code></pre>
+<span class="file-tag">kotlin/src/main/kotlin/kotlinpipe/Escopo.kt</span>
+<pre><code class="lang-kotlin">/**
+ * O mesmo cenário num supervisorScope: a falha de B não cancela A. Quem trata a exceção de B é o próprio B
+ * (um handler instalado nele), porque o supervisor não a repassa para cima.
+ */
+suspend fun irmaosEmSupervisorScope(registro: MutableList&lt;String&gt;) {
+    val handler = CoroutineExceptionHandler { _, e -&gt; registro += "handler viu: ${e.message}" }
+    supervisorScope {
+        launch {
+            delay(100)
+            registro += "A terminou"
+        }
+        launch(handler) {
+            delay(20)
+            throw IllegalStateException("B falhou")
+        }
+    }
+}</code></pre>
+<div class="sim">
+<p class="nota">Três filhos, e o B falha. Escolha o tipo de escopo, como o B foi lançado e se alguém chama <code>await</code>.</p>
+<div class="controles">
+  <label>Escopo <select id="sel-escopo"><option value="cs">coroutineScope</option><option value="sup">supervisorScope</option></select></label>
+  <label>B é <select id="sel-tipo"><option value="launch">launch</option><option value="async">async</option></select></label>
+  <label>Handler no B <select id="sel-handler"><option value="nao">não</option><option value="sim">sim</option></select></label>
+  <label>Chama await <select id="sel-await"><option value="nao">não</option><option value="sim">sim</option></select></label>
+</div>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Quem</th><th>O que acontece</th></tr></thead>
+<tbody id="tabela-falha"></tbody>
+</table>
+</div>
+</div>
+<span class="file-tag">kotlin/src/main/kotlin/kotlinpipe/Escopo.kt</span>
+<pre><code class="lang-kotlin">/**
+ * async num supervisorScope guarda a exceção no Deferred: ela só aparece em await, e o irmão segue.
+ * Num coroutineScope, a mesma falha cancelaria o escopo mesmo sem ninguém chamar await.
+ */
+suspend fun asyncNoSupervisor(registro: MutableList&lt;String&gt;): String = supervisorScope {
+    val falha = async&lt;Int&gt; {
+        delay(20)
+        throw IllegalStateException("async falhou")
+    }
+    launch {
+        delay(100)
+        registro += "irmão terminou"
+    }
+    delay(50)
+    registro += "antes do await: nada foi lançado"
+    try {
+        falha.await()
+        "await devolveu valor"
+    } catch (e: IllegalStateException) {
+        "await lançou: ${e.message}"
+    }
+}
+
+suspend fun asyncNoCoroutineScope(): String =
+    try {
+        coroutineScope {
+            async&lt;Int&gt; { throw IllegalStateException("async sem await") } // ninguém chama await
+            delay(100)
+            "o escopo terminou normalmente"
+        }
+    } catch (e: IllegalStateException) {
+        "o escopo lançou: ${e.message}"
+    }</code></pre>
+<span class="file-tag">kotlin/src/main/kotlin/kotlinpipe/Escopo.kt</span>
+<pre><code class="lang-kotlin">/**
+ * CoroutineExceptionHandler só vale onde a exceção termina: numa raiz. Um filho de coroutineScope passa a
+ * exceção para o pai, e o handler dele nunca é chamado; o filho direto de um supervisorScope é a última parada.
+ */
+suspend fun handlerNoFilho(registro: MutableList&lt;String&gt;): String {
+    val handler = CoroutineExceptionHandler { _, e -&gt; registro += "handler viu: ${e.message}" }
+    val doCoroutineScope = try {
+        coroutineScope {
+            launch(handler) { throw IllegalStateException("filho de coroutineScope") }
+        }
+        "sem exceção"
+    } catch (e: IllegalStateException) {
+        "o chamador recebeu: ${e.message}"
+    }
+    supervisorScope {
+        launch(handler) { throw IllegalStateException("filho de supervisorScope") }
+    }
+    return doCoroutineScope
+}</code></pre>
+<pre class="saida"><code>== 5. A falha de um filho
+coroutineScope: o chamador recebeu: B falhou; registro = [A cancelada]
+OK     no coroutineScope, a falha de um filho cancela o irmão e chega ao chamador
+supervisorScope: registro = [handler viu: B falhou, A terminou]
+OK     no supervisorScope, o irmão termina e o handler do próprio filho trata a falha
+async no supervisorScope: await lançou: async falhou; registro = [antes do await: nada foi lançado, irmão terminou]
+OK     a exceção de um async não lido só aparece no await, e o irmão segue
+async no coroutineScope, sem await: o escopo lançou: async sem await
+OK     num coroutineScope, o async que falha derruba o escopo mesmo sem await
+handler: o chamador recebeu: filho de coroutineScope; registro = [handler viu: filho de supervisorScope]
+OK     um handler instalado num filho de coroutineScope não é chamado; o de um filho de supervisorScope é</code></pre>
+<p>O contraste com o Java está no padrão, não na capacidade. O <code>StructuredTaskScope</code> também cancela os irmãos quando um falha, mas só dentro do bloco que o abriu e com a política que o <code>Joiner</code> escolhe. No Kotlin a política padrão é a do <code>coroutineScope</code>, e o <code>supervisorScope</code> é a exceção declarada. O que o Kotlin não dá de graça é a obrigação de relançar: o <code>catch</code> de <code>CancellationException</code> que não relança (seção anterior) quebra a hierarquia por dentro.</p>
+</section>
+
 <section aria-labelledby="jvm-h">
 <h2 id="jvm-h">Na JVM</h2>
 <p><strong>O mesmo problema, resolvido em lugares diferentes.</strong> Este é o contraste mais forte do caderno. No Kotlin, o <strong>compilador</strong> corta a função em pedaços e guarda o estado num objeto. No Java com virtual threads, o <strong>runtime</strong> guarda a pilha inteira quando a thread bloqueia, e a função é escrita como código comum (<a href="https://flaviolovatti.github.io/modern-java-learning/concorrencia/01-virtual-threads.html">Virtual threads a fundo (modern-java-learning, 01)</a>). O Kotlin colore as funções e pausa barato; as virtual threads não colorem nada, mas uma chamada nativa ainda prende o carrier.</p>
-<p><strong>Dono e espera.</strong> O <code>coroutineScope</code> do Kotlin e o <code>StructuredTaskScope</code> do Java seguem a mesma ideia: as tarefas filhas terminam antes do escopo, e a falha de uma cancela as outras (<a href="https://flaviolovatti.github.io/modern-java-learning/concorrencia/02-structured-concurrency.html">Structured concurrency e scoped values (modern-java-learning, 02)</a>).</p>
+<p><strong>Dono e espera.</strong> O <code>coroutineScope</code> do Kotlin e o <code>StructuredTaskScope</code> do Java seguem a mesma ideia: as tarefas filhas terminam antes do escopo, e a falha de uma cancela as outras. No Kotlin isso é o padrão de toda coroutine, como mostra a seção da falha de um filho (<a href="https://flaviolovatti.github.io/modern-java-learning/concorrencia/02-structured-concurrency.html">Structured concurrency e scoped values (modern-java-learning, 02)</a>).</p>
 <p><strong>Cancelamento.</strong> Na JVM, <code>Thread.interrupt</code> acorda uma thread parada numa espera, mas um laço de CPU também precisa checar a flag: é a mesma cooperação, com outro nome. O <code>Future.cancel(true)</code> que não interrompe nada está em <a href="https://flaviolovatti.github.io/design-pattern-learning/concurrency/45-completable-future.html">Future e CompletableFuture (design-pattern-learning, 45)</a>.</p>
 </section>
 
 <section aria-labelledby="lim-h">
 <h2 id="lim-h">Limites</h2>
 <ul>
+<li>O <code>supervisorScope</code> não é um "ignorar erro": quem não trata a falha do filho perde a exceção, ou a vê no handler de exceções não capturadas da thread.</li>
 <li>O compilador não avisa quando um laço nunca suspende. A checagem de cancelamento é uma convenção sua.</li>
 <li>Código bloqueante dentro de coroutine (JDBC, <code>Thread.sleep</code>, I/O de arquivo) prende a thread do dispatcher; ele vai para <code>Dispatchers.IO</code> ou para um dispatcher sobre virtual threads.</li>
 <li><code>runBlocking</code> dentro de uma coroutine bloqueia a thread em que ela roda; ele existe para a fronteira entre código comum e coroutines, como o <code>main</code> e os testes.</li>
@@ -333,7 +470,7 @@ OK     delay libera a thread e a outra coroutine roda durante a espera</code></p
 <h2 id="near-h">Vizinhos</h2>
 <ul>
 <li><a href="https://flaviolovatti.github.io/modern-java-learning/concorrencia/01-virtual-threads.html">Virtual threads a fundo (modern-java-learning, 01)</a>: a pausa guardada pelo runtime, e não pelo compilador.</li>
-<li><a href="https://flaviolovatti.github.io/modern-java-learning/concorrencia/02-structured-concurrency.html">Structured concurrency e scoped values (modern-java-learning, 02)</a>: escopo estruturado na JVM.</li>
+<li><a href="https://flaviolovatti.github.io/modern-java-learning/concorrencia/02-structured-concurrency.html">Structured concurrency e scoped values (modern-java-learning, 02)</a>: o escopo estruturado como API que se abre, em contraste com o padrão do Kotlin.</li>
 <li><a href="https://flaviolovatti.github.io/design-pattern-learning/concurrency/45-completable-future.html">Future e CompletableFuture (design-pattern-learning, 45)</a>: cancelamento que não interrompe.</li>
 <li><a href="02-rust-ownership.html">02 · Rust</a>: o <code>Future</code> do Rust também é uma máquina de estados gerada pelo compilador.</li>
 </ul>
@@ -357,6 +494,9 @@ OK     delay libera a thread e a outra coroutine roda durante a espera</code></p
 <details><summary>Por que um laço de CPU não para quando o job é cancelado?</summary><p>Porque o cancelamento é cooperativo: ele só tem efeito num ponto de suspensão ou numa checagem (<code>ensureActive</code>, <code>isActive</code>, <code>yield</code>). Um laço que não chama nenhum deles ignora o pedido até o fim.</p></details>
 <details><summary>Qual a diferença entre <code>Thread.sleep</code> e <code>delay</code> num dispatcher de uma thread?</summary><p><code>Thread.sleep</code> bloqueia a thread inteira, então nenhuma outra coroutine desse dispatcher roda. <code>delay</code> suspende a coroutine e libera a thread.</p></details>
 <details><summary>Para que serve o <code>NonCancellable</code>?</summary><p>Para a limpeza que precisa suspender num <code>finally</code> de uma coroutine já cancelada. Sem ele, o primeiro <code>delay</code> da limpeza lança <code>CancellationException</code> de novo, e a limpeza não termina.</p></details>
+<details><summary>O que acontece com as outras coroutines quando uma filha lança uma exceção?</summary><p>Depende do escopo. Num <code>coroutineScope</code>, a falha cancela os irmãos e a exceção chega a quem chamou. Num <code>supervisorScope</code>, os irmãos seguem, e a falha fica com o próprio filho.</p></details>
+<details><summary>Por que o <code>CoroutineExceptionHandler</code> instalado num <code>launch</code> às vezes não é chamado?</summary><p>Porque um filho de <code>coroutineScope</code> repassa a exceção ao pai, e o handler só vale onde a exceção termina: numa coroutine raiz ou num filho direto de um <code>supervisorScope</code>.</p></details>
+<details><summary>Onde aparece a exceção de um <code>async</code> cujo resultado ninguém lê?</summary><p>Num <code>coroutineScope</code>, ela cancela o escopo e é lançada para o chamador, com ou sem <code>await</code>. Só num <code>supervisorScope</code> (ou numa raiz) ela fica guardada no <code>Deferred</code> até o <code>await</code>, e, se ninguém chamar, some sem aviso.</p></details>
 <details><summary>Kotlin com coroutines ou Java com virtual threads: o que cada um custa numa base que já existe?</summary><p>Coroutines exigem marcar as funções com <code>suspend</code> de baixo para cima e trocar bibliotecas bloqueantes por versões que suspendem. Virtual threads aceitam o código bloqueante como está, mas cada chamada nativa ainda prende o carrier, e a pausa guarda uma pilha inteira em vez de alguns campos.</p></details>
 </section>
 
@@ -384,6 +524,18 @@ OK     e o resultado continua certo
 OK     Thread.sleep impede a outra coroutine de rodar na mesma thread
 OK     delay libera a thread e a outra coroutine roda durante a espera
 
+== 5. A falha de um filho
+coroutineScope: o chamador recebeu: B falhou; registro = [A cancelada]
+OK     no coroutineScope, a falha de um filho cancela o irmão e chega ao chamador
+supervisorScope: registro = [handler viu: B falhou, A terminou]
+OK     no supervisorScope, o irmão termina e o handler do próprio filho trata a falha
+async no supervisorScope: await lançou: async falhou; registro = [antes do await: nada foi lançado, irmão terminou]
+OK     a exceção de um async não lido só aparece no await, e o irmão segue
+async no coroutineScope, sem await: o escopo lançou: async sem await
+OK     num coroutineScope, o async que falha derruba o escopo mesmo sem await
+handler: o chamador recebeu: filho de coroutineScope; registro = [handler viu: filho de supervisorScope]
+OK     um handler instalado num filho de coroutineScope não é chamado; o de um filho de supervisorScope é
+
 == Veredictos
 OK     laço sem checagem ignora o prazo e só para quando termina
 OK     laço com ensureActive para perto do prazo
@@ -396,6 +548,11 @@ OK     as duas variáveis locais (total e i) viram campos da continuação
 OK     e o resultado continua certo
 OK     Thread.sleep impede a outra coroutine de rodar na mesma thread
 OK     delay libera a thread e a outra coroutine roda durante a espera
+OK     no coroutineScope, a falha de um filho cancela o irmão e chega ao chamador
+OK     no supervisorScope, o irmão termina e o handler do próprio filho trata a falha
+OK     a exceção de um async não lido só aparece no await, e o irmão segue
+OK     num coroutineScope, o async que falha derruba o escopo mesmo sem await
+OK     um handler instalado num filho de coroutineScope não é chamado; o de um filho de supervisorScope é
 resultado: todos os veredictos conferem</code></pre>
 </section>
 </main>
@@ -462,6 +619,41 @@ resultado: todos os veredictos conferem</code></pre>
     }, 10);
   });
   document.getElementById('btn-cancel-reset').addEventListener('click', resetCancel);
+  // Falha de um filho: o que acontece com A, B e C em cada combinação.
+  var selEscopo = document.getElementById('sel-escopo'), selTipo = document.getElementById('sel-tipo');
+  var selHandler = document.getElementById('sel-handler'), selAwait = document.getElementById('sel-await');
+  var tabFalha = document.getElementById('tabela-falha');
+  function renderFalha() {
+    var sup = selEscopo.value === 'sup', asy = selTipo.value === 'async';
+    var handler = selHandler.value === 'sim', aw = selAwait.value === 'sim';
+    var linhas = [];
+    if (!sup) {
+      linhas.push(['A e C', 'cancelados: o pai cancela os irmãos assim que B falha']);
+      linhas.push(['B', asy ? 'a exceção avisa o pai na hora, mesmo sem await' : 'a exceção sobe para o pai']);
+      linhas.push(['Quem chamou o escopo', 'recebe a exceção de B']);
+      linhas.push(['Handler no B', handler ? 'não é chamado: B não é uma raiz' : '—']);
+    } else {
+      linhas.push(['A e C', 'terminam normalmente: o supervisor não cancela os irmãos']);
+      if (asy) {
+        linhas.push(['B', aw ? 'a exceção estava guardada no Deferred e aparece no await' : 'a exceção fica guardada no Deferred e ninguém a vê']);
+        linhas.push(['Quem chamou o escopo', aw ? 'recebe a exceção só se não tratar o await' : 'o escopo termina normalmente']);
+        linhas.push(['Handler no B', handler ? 'não é chamado: com async, a exceção vai para o await' : '—']);
+      } else {
+        linhas.push(['B', handler ? 'o handler dele recebe a exceção' : 'sem handler, a exceção vai para o handler de exceções não capturadas da thread']);
+        linhas.push(['Quem chamou o escopo', 'o escopo termina normalmente']);
+        linhas.push(['Handler no B', handler ? 'é chamado: B é filho direto de um supervisorScope' : '—']);
+      }
+    }
+    tabFalha.innerHTML = '';
+    linhas.forEach(function (l) {
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td>' + l[0] + '</td><td>' + l[1] + '</td>';
+      tabFalha.appendChild(tr);
+    });
+    selAwait.disabled = !(sup && asy);
+  }
+  [selEscopo, selTipo, selHandler, selAwait].forEach(function (s) { s.addEventListener('change', renderFalha); });
+  renderFalha();
 })();
 </script>
 </body>

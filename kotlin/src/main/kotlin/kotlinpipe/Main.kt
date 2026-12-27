@@ -6,7 +6,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.system.exitProcess
 import kotlin.system.measureTimeMillis
 
-// Demo de 03 (Kotlin): suspend, cancelamento cooperativo e despacho.
+// Demo de 03 (Kotlin): suspend, cancelamento cooperativo, despacho e escopo estruturado.
 // Imprime cada afirmação e repete o bloco de veredictos no fim.
 // Sai com código 1 se algum veredicto falhar.
 
@@ -67,6 +67,42 @@ fun main() = runBlocking {
     veredicto(
         outraCoroutineRodaDurante(usarSleepBloqueante = false),
         "delay libera a thread e a outra coroutine roda durante a espera",
+    )
+
+    println("\n== 5. A falha de um filho")
+    val regCoroutineScope = mutableListOf<String>()
+    val vistoPeloChamador = irmaosEmCoroutineScope(regCoroutineScope)
+    println("coroutineScope: $vistoPeloChamador; registro = $regCoroutineScope")
+    veredicto(
+        regCoroutineScope == listOf("A cancelada") && vistoPeloChamador == "o chamador recebeu: B falhou",
+        "no coroutineScope, a falha de um filho cancela o irmão e chega ao chamador",
+    )
+    val regSupervisor = mutableListOf<String>()
+    irmaosEmSupervisorScope(regSupervisor)
+    println("supervisorScope: registro = $regSupervisor")
+    veredicto(
+        regSupervisor == listOf("handler viu: B falhou", "A terminou"),
+        "no supervisorScope, o irmão termina e o handler do próprio filho trata a falha",
+    )
+    val regAsync = mutableListOf<String>()
+    val doAwait = asyncNoSupervisor(regAsync)
+    println("async no supervisorScope: $doAwait; registro = $regAsync")
+    veredicto(
+        doAwait == "await lançou: async falhou" && regAsync == listOf("antes do await: nada foi lançado", "irmão terminou"),
+        "a exceção de um async não lido só aparece no await, e o irmão segue",
+    )
+    val semAwait = asyncNoCoroutineScope()
+    println("async no coroutineScope, sem await: $semAwait")
+    veredicto(
+        semAwait == "o escopo lançou: async sem await",
+        "num coroutineScope, o async que falha derruba o escopo mesmo sem await",
+    )
+    val regHandler = mutableListOf<String>()
+    val doFilho = handlerNoFilho(regHandler)
+    println("handler: $doFilho; registro = $regHandler")
+    veredicto(
+        regHandler == listOf("handler viu: filho de supervisorScope") && doFilho == "o chamador recebeu: filho de coroutineScope",
+        "um handler instalado num filho de coroutineScope não é chamado; o de um filho de supervisorScope é",
     )
 
     println("\n== Veredictos")

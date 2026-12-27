@@ -76,9 +76,9 @@ O GitHub Actions (`.github/workflows/check.yml`) roda, a cada push, um job por l
 |---|---|---|---|---|---|
 | 01 | Go: goroutines, select e vazamentos | Concorrência compilada | Goroutine sem dono e o perfil `goroutineleak`, canal nil e `default`, `context` que precisa ser repassado, preempção sem chamadas, syscall e cgo × pinning | `go/` | [página](docs/compilada/01-go-goroutines.html) |
 | 02 | Rust: ownership e Send/Sync | Concorrência compilada | O que o compilador recusa, `Send` através de um `.await`, `async` como máquina de estados, `RefCell` e `Mutex` envenenado, deadlock que compila | `rust/ownership/` | [página](docs/compilada/02-rust-ownership.html) |
-| 03 | Kotlin: suspend e cancelamento cooperativo | Concorrência compilada | Máquina de estados gerada pelo compilador, cancelamento que depende de colaboração, cancelamento engolido, `Thread.sleep` × `delay` | `kotlin/` | [página](docs/compilada/03-kotlin-suspend.html) |
+| 03 | Kotlin: suspend, cancelamento e escopo estruturado | Concorrência compilada | Máquina de estados gerada pelo compilador, cancelamento que depende de colaboração, cancelamento engolido, `Thread.sleep` × `delay`, a falha de um filho em `coroutineScope` × `supervisorScope` | `kotlin/` | [página](docs/compilada/03-kotlin-suspend.html) |
 | 04 | TypeScript e Node: event loop e tipos apagados | Runtimes dinâmicos | Ordem de `nextTick`, promessas e timers, bloqueio, `as` × parser, tipo com marca, tipagem estrutural, o Node rodando `.ts` sem checar | `typescript/` | [página](docs/dinamica/04-typescript-node.html) |
-| 05 | Python: GIL, processos e tipagem gradual | Runtimes dinâmicos | Threads × processos com GIL e sem GIL (3.15t), anotação que não é checada, `Any` que atravessa uma função tipada | `python/` | [página](docs/dinamica/05-python-gil.html) |
+| 05 | Python: GIL, processos, asyncio e tipagem gradual | Runtimes dinâmicos | Threads × processos com GIL e sem GIL (3.15t), `asyncio` (a espera numa thread só, `to_thread`, `TaskGroup` com `except*`, `timeout`), anotação que não é checada, `Any` que atravessa uma função tipada | `python/` | [página](docs/dinamica/05-python-gil.html) |
 
 A lista única dos exemplos está em [`examples.tsv`](examples.tsv).
 

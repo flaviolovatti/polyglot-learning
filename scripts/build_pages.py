@@ -32,10 +32,10 @@ SOURCES = {
     "go": ["go/pipeline/pipeline.go", "go/cmd/demo/main.go"],
     "rust": ["rust/ownership/src/lib.rs", "rust/ownership/src/borrow.rs",
              "rust/ownership/src/poison.rs", "rust/ownership/src/deadlock.rs", "rust/ownership/src/futuro.rs"],
-    "kotlin": [f"kotlin/src/main/kotlin/kotlinpipe/{n}.kt" for n in ("Cancelamento", "Maquina", "Despacho")],
+    "kotlin": [f"kotlin/src/main/kotlin/kotlinpipe/{n}.kt" for n in ("Cancelamento", "Maquina", "Despacho", "Escopo")],
     "typescript": ["typescript/src/eventloop.ts", "typescript/src/events.ts", "typescript/src/structural.ts",
                    "typescript/src/apagamento.ts", "typescript/apagamento/dobro.ts"],
-    "python": ["python/gilpy/bench.py", "python/gilpy/tipos.py", "python/gilpy/legado.py"],
+    "python": ["python/gilpy/bench.py", "python/gilpy/espera.py", "python/gilpy/tipos.py", "python/gilpy/legado.py"],
 }
 
 PAGES = [

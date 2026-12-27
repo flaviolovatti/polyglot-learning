@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Python: GIL, processos e tipagem gradual</title>
+<title>Python: GIL, processos, asyncio e tipagem gradual</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
@@ -151,8 +151,8 @@ a.item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 <header>
 <nav class="series" aria-label="Exemplos"><a href="../index.html">Todos os exemplos</a><a href="../compilada/01-go-goroutines.html">01 · Go</a><a href="../compilada/02-rust-ownership.html">02 · Rust</a><a href="../compilada/03-kotlin-suspend.html">03 · Kotlin</a><a href="04-typescript-node.html">04 · TypeScript</a><a href="05-python-gil.html" aria-current="page">05 · Python</a></nav>
 <span class="eyebrow">Poliglota · exemplo 05 · runtimes dinâmicos</span>
-<h1>Python: GIL, processos e tipagem gradual</h1>
-<p class="lede">O que o GIL impede, o que o build sem GIL muda, e o que uma anotação de tipo garante num código que roda sem ela.</p>
+<h1>Python: GIL, processos, asyncio e tipagem gradual</h1>
+<p class="lede">O que o GIL impede, o que o build sem GIL muda, como o asyncio espera sem uma thread por tarefa e o que uma anotação de tipo garante num código que roda sem ela.</p>
 </header>
 
 <section aria-labelledby="sim-h">
@@ -210,7 +210,7 @@ OK     processos aceleram CPU pura</code></pre>
 <table>
 <thead><tr><th>Trabalho</th><th>Mecanismo</th><th>Por quê</th></tr></thead>
 <tbody>
-<tr><td>Muitas esperas de rede</td><td><code>asyncio</code></td><td>Uma thread, muitas tarefas; o custo por tarefa é baixo.</td></tr>
+<tr><td>Muitas esperas de rede</td><td><code>asyncio</code> (a seção seguinte)</td><td>Uma thread, muitas tarefas; o custo por tarefa é baixo.</td></tr>
 <tr><td>I/O bloqueante de biblioteca síncrona</td><td>Threads (ou <code>asyncio.to_thread</code>)</td><td>O GIL é liberado durante a espera.</td></tr>
 <tr><td>CPU pura, build com GIL</td><td>Processos</td><td>Cada processo tem seu interpretador e seu GIL; argumentos e resultados viajam por <code>pickle</code>.</td></tr>
 <tr><td>CPU pura, build sem GIL</td><td>Threads</td><td>As threads usam núcleos diferentes e compartilham memória, sem serializar nada.</td></tr>
@@ -218,6 +218,148 @@ OK     processos aceleram CPU pura</code></pre>
 </tbody>
 </table>
 </div>
+</section>
+
+<section aria-labelledby="aio-h">
+<h2 id="aio-h">A espera: o <code>asyncio</code>, a cor da função e o grupo de tarefas</h2>
+<p>A tabela tem um quarto tipo de trabalho, que não é CPU: esperar. O <code>asyncio</code> é um laço de eventos numa thread só. Cada tarefa roda até o próximo <code>await</code> e devolve o controle; enquanto espera, ela não ocupa thread nenhuma. A demo cria mil esperas de 50 ms: terminam juntas, numa thread só, em bem menos que os 50 s de uma depois da outra.</p>
+<span class="file-tag">python/gilpy/espera.py</span>
+<pre><code class="lang-python">async def _espera(segundos: float, threads: set[int]) -&gt; None:
+    await asyncio.sleep(segundos)
+    threads.add(threading.get_ident())
+
+
+async def mil_esperas() -&gt; tuple[float, set[int]]:
+    """1000 esperas de 50 ms numa thread só. Uma depois da outra, seriam 50 s."""
+    threads: set[int] = set()
+    inicio = time.perf_counter()
+    async with asyncio.TaskGroup() as grupo:
+        for _ in range(1000):
+            grupo.create_task(_espera(0.05, threads))
+    return time.perf_counter() - inicio, threads</code></pre>
+<p><strong>A cor da função.</strong> Uma função <code>async</code> só roda dentro de um laço, e isso se propaga como no Kotlin (<a href="../compilada/03-kotlin-suspend.html">03 · Kotlin</a>). Bloquear o laço com uma chamada comum, como <code>time.sleep</code>, para todas as tarefas: é o mesmo erro do Node (<a href="04-typescript-node.html">04 · TypeScript e Node</a>). O que é próprio do Python são as duas pontes. De dentro do laço para o código bloqueante, <code>asyncio.to_thread</code> leva a chamada para uma thread do pool. No sentido inverso, do código síncrono para o async, <code>asyncio.run</code> existe só na borda: chamada de dentro de um laço que já roda, é erro.</p>
+<span class="file-tag">python/gilpy/espera.py</span>
+<pre><code class="lang-python">async def bloqueia_o_loop() -&gt; None:
+    time.sleep(0.2)  # função comum chamada direto: o loop inteiro para junto
+
+
+async def libera_o_loop() -&gt; None:
+    await asyncio.to_thread(time.sleep, 0.2)  # a mesma função, numa thread do pool
+
+
+async def batidas_durante(trabalho: Callable[[], Awaitable[None]]) -&gt; int:
+    """Quantas vezes um relógio de 10 ms bateu enquanto o trabalho rodava."""
+    batidas = 0
+    parar = asyncio.Event()
+
+    async def relogio() -&gt; None:
+        nonlocal batidas
+        while not parar.is_set():
+            await asyncio.sleep(0.01)
+            batidas += 1
+
+    tarefa = asyncio.create_task(relogio())
+    await asyncio.sleep(0)  # deixa o relógio começar
+    await trabalho()
+    parar.set()
+    await tarefa
+    return batidas
+
+
+async def _nada() -&gt; None:
+    return None
+
+
+async def run_dentro_do_loop() -&gt; str:
+    """O caminho inverso, do código síncrono para o async, não existe de dentro de um loop que já roda."""
+    corrotina = _nada()
+    try:
+        asyncio.run(corrotina)
+    except RuntimeError as erro:
+        return str(erro)
+    finally:
+        corrotina.close()
+    return "rodou"</code></pre>
+<div class="sim">
+<p class="nota"><strong>Modelo ilustrativo, não é medição.</strong> Cada quadrado é uma batida de um relógio de 10 ms que roda no mesmo laço. Escolha como a espera de 200 ms é feita.</p>
+<div class="controles">
+  <button id="btn-direto" class="primario">time.sleep direto</button>
+  <button id="btn-thread">asyncio.to_thread</button>
+</div>
+<div id="relogio" class="caixa" style="display:flex;flex-wrap:wrap;gap:3px;min-height:28px"></div>
+<p id="texto-relogio" class="caixa"></p>
+</div>
+<p><strong>O grupo de tarefas.</strong> Desde o Python 3.11, o <code>TaskGroup</code> é o escopo estruturado do <code>asyncio</code>: as tarefas filhas terminam antes do bloco, e a falha de uma cancela as outras, como o <code>coroutineScope</code> do Kotlin e o <code>StructuredTaskScope</code> do Java (<a href="https://flaviolovatti.github.io/modern-java-learning/concorrencia/02-structured-concurrency.html">Structured concurrency e scoped values (modern-java-learning, 02)</a>). O que é próprio do Python é o que chega ao chamador quando <em>duas</em> filhas falham juntas. No Kotlin, a segunda falha vira exceção suprimida da primeira. Aqui chegam as duas, de igual para igual, num <code>ExceptionGroup</code>, e o <code>except*</code> trata cada tipo no seu bloco. O <code>asyncio.gather</code> comum devolve só a primeira exceção e não cancela as outras tarefas.</p>
+<span class="file-tag">python/gilpy/espera.py</span>
+<pre><code class="lang-python">async def duas_falhas_juntas(registro: list[str]) -&gt; list[str]:
+    """Duas tarefas falham na mesma volta do loop: o grupo cancela a terceira e entrega as duas exceções juntas."""
+    largada = asyncio.Event()
+    vistas: list[str] = []
+
+    async def falha(erro: Exception) -&gt; None:
+        await largada.wait()
+        raise erro
+
+    async def longa() -&gt; None:
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            registro.append("longa cancelada")
+            raise  # relança, como no Kotlin: quem engole o cancelamento quebra o grupo
+
+    try:
+        async with asyncio.TaskGroup() as grupo:
+            grupo.create_task(falha(ValueError("pagamento recusado")))
+            grupo.create_task(falha(KeyError("conta")))
+            grupo.create_task(longa())
+            await asyncio.sleep(0)  # as três já estão esperando
+            largada.set()
+    except* ValueError as so_valor:
+        vistas += [f"ValueError: {e.args[0]}" for e in so_valor.exceptions]
+    except* KeyError as so_chave:
+        vistas += [f"KeyError: {e.args[0]}" for e in so_chave.exceptions]
+    return vistas</code></pre>
+<p>O <code>asyncio.timeout</code> cancela o bloco inteiro, grupo incluído, e o chamador vê <code>TimeoutError</code>. A regra do cancelamento é a do Kotlin: quem captura <code>CancelledError</code> precisa relançá-la.</p>
+<span class="file-tag">python/gilpy/espera.py</span>
+<pre><code class="lang-python">async def timeout_cancela_o_grupo(registro: list[str]) -&gt; str:
+    """asyncio.timeout cancela o bloco inteiro: as tarefas do grupo são canceladas e o chamador vê TimeoutError."""
+
+    async def lenta(nome: str) -&gt; None:
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            registro.append(f"{nome} cancelada")
+            raise
+
+    try:
+        async with asyncio.timeout(0.05):
+            async with asyncio.TaskGroup() as grupo:
+                grupo.create_task(lenta("A"))
+                grupo.create_task(lenta("B"))
+    except TimeoutError:
+        return "TimeoutError no chamador"
+    return "terminou"</code></pre>
+<pre class="saida"><code>== 3. asyncio: a espera
+OK     mil esperas de 50 ms cabem numa thread, em bem menos que os 50 s de uma depois da outra
+OK     time.sleep dentro de uma coroutine para o loop inteiro
+OK     asyncio.to_thread destrava o loop: o relógio continua batendo
+OK     asyncio.run de dentro de um loop que já roda é erro: o código síncrono não chama o async
+   TaskGroup entregou: ['ValueError: pagamento recusado', 'KeyError: conta']; registro = ['longa cancelada']
+OK     o TaskGroup entrega as duas exceções no except* e cancela a terceira tarefa
+   timeout: TimeoutError no chamador; registro = ['A cancelada', 'B cancelada']
+OK     asyncio.timeout cancela o grupo inteiro e o chamador vê TimeoutError
+OK     com GIL, to_thread não acelera CPU pura</code></pre>
+<p>E o build sem GIL? O <code>to_thread</code> usa as mesmas threads do pool, então o ganho de CPU pura é o da seção anterior: com GIL, <code>to_thread</code> mantém o laço livre mas não acelera a conta; sem GIL, as contas passam a usar núcleos diferentes. A última linha do cenário muda de build para build:</p>
+<pre class="saida"><code>== 3. asyncio: a espera
+OK     mil esperas de 50 ms cabem numa thread, em bem menos que os 50 s de uma depois da outra
+OK     time.sleep dentro de uma coroutine para o loop inteiro
+OK     asyncio.to_thread destrava o loop: o relógio continua batendo
+OK     asyncio.run de dentro de um loop que já roda é erro: o código síncrono não chama o async
+   TaskGroup entregou: ['ValueError: pagamento recusado', 'KeyError: conta']; registro = ['longa cancelada']
+OK     o TaskGroup entrega as duas exceções no except* e cancela a terceira tarefa
+   timeout: TimeoutError no chamador; registro = ['A cancelada', 'B cancelada']
+OK     asyncio.timeout cancela o grupo inteiro e o chamador vê TimeoutError
+OK     sem GIL, to_thread acelera CPU pura</code></pre>
 </section>
 
 <section aria-labelledby="any-h">
@@ -257,6 +399,7 @@ OK     um str atravessa uma função anotada como int, sem erro em runtime</code
 <section aria-labelledby="lim-h">
 <h2 id="lim-h">Limites</h2>
 <ul>
+<li>O <code>asyncio</code> não acelera CPU pura: é uma thread só. Uma tarefa que não faz <code>await</code> segura o laço inteiro, e a única saída é levá-la para uma thread ou um processo.</li>
 <li>Com um núcleo só, o teste de paralelismo não é conclusivo, e a demo avisa em vez de afirmar.</li>
 <li>Uma execução só afirma sobre o build em que roda: no build com GIL, a demo avisa que o caso sem GIL fica para o <code>python3.15t</code>. O CI roda os dois.</li>
 <li>Sem GIL, operações compostas (<code>x += 1</code> num atributo, verificar e inserir num dicionário) continuam sem ser atômicas, como já não eram com GIL entre dois bytecodes.</li>
@@ -269,7 +412,8 @@ OK     um str atravessa uma função anotada como int, sem erro em runtime</code
 <ul>
 <li><a href="https://flaviolovatti.github.io/design-pattern-learning/concurrency/46-immutability.html">Imutabilidade, confinamento e locks (design-pattern-learning, 46)</a>: o estado compartilhado que o build sem GIL passa a expor.</li>
 <li><a href="https://flaviolovatti.github.io/modern-java-learning/medicao/03-medir-antes-de-otimizar.html">Medir antes de otimizar (modern-java-learning, 03)</a>: medir antes de concluir que a thread não ajudou.</li>
-<li><a href="../dinamica/04-typescript-node.html">04 · TypeScript e Node</a>: outro sistema de tipos que existe só fora do runtime.</li>
+<li><a href="../dinamica/04-typescript-node.html">04 · TypeScript e Node</a>: outro sistema de tipos que existe só fora do runtime, e o mesmo erro de bloquear o laço de eventos.</li>
+<li><a href="../compilada/03-kotlin-suspend.html">03 · Kotlin</a>: a falha de um filho, o cancelamento que precisa ser relançado e a segunda exceção suprimida, em contraste com o <code>ExceptionGroup</code>.</li>
 </ul>
 </section>
 
@@ -289,6 +433,9 @@ OK     um str atravessa uma função anotada como int, sem erro em runtime</code
 <details><summary>Quando processos são melhores que threads?</summary><p>Quando o trabalho é CPU pura e o build tem GIL. O custo é iniciar os processos e serializar argumentos e resultados; o ganho só compensa se a conta for longa o suficiente. A demo usa uma conta grande justamente por isso.</p></details>
 <details><summary>O que o build sem GIL muda, e o que ele quebra?</summary><p>As threads passam a rodar bytecode em paralelo. Uma thread sozinha fica um pouco mais lenta, e extensões em C que contavam com o GIL para proteger o próprio estado precisam ser revisadas; sem declaração de suporte, o interpretador reativa o GIL ao importá-las.</p></details>
 <details><summary>O GIL torna <code>contador += 1</code> seguro entre threads?</summary><p>Não. A operação são vários bytecodes (ler, somar, gravar), e a troca de thread pode acontecer entre eles. O GIL protege o interpretador, não o seu código. Sem GIL, a corrida fica mais frequente, mas já existia.</p></details>
+<details><summary>O que é a "cor" da função no <code>asyncio</code> e como se atravessa a fronteira?</summary><p>Uma função <code>async</code> só roda dentro de um laço e só pode ser esperada por outra <code>async</code>. Do laço para o código bloqueante, usa-se <code>asyncio.to_thread</code>. Do código síncrono para o async, <code>asyncio.run</code> na borda do programa; dentro de um laço que já roda, ele é erro.</p></details>
+<details><summary>Qual a diferença entre <code>TaskGroup</code> e <code>asyncio.gather</code>?</summary><p>O <code>TaskGroup</code> é um escopo: as filhas terminam antes do bloco, a falha de uma cancela as outras e todas as exceções chegam num <code>ExceptionGroup</code>. O <code>gather</code> devolve só a primeira exceção e deixa as outras tarefas rodando.</p></details>
+<details><summary>Para que serve o <code>except*</code>?</summary><p>Para tratar um <code>ExceptionGroup</code> por tipo: cada bloco <code>except*</code> recebe só as exceções do seu tipo, e o que sobra continua propagando. O <code>except</code> comum trataria o grupo inteiro como uma exceção só.</p></details>
 <details><summary>Uma anotação <code>int</code> impede receber <code>str</code> em runtime?</summary><p>Não. O interpretador não checa anotações. O <code>mypy</code> pega o erro antes, se você rodar nele. O runtime só falha se o próprio código falhar.</p></details>
 <details><summary>Por que um <code>Any</code> é perigoso numa base tipada?</summary><p>Porque ele é compatível com tudo nos dois sentidos: entra em qualquer lugar e sai como qualquer tipo. Uma função sem anotação devolve <code>Any</code>, e quem usa esse valor deixa de ser conferido sem nenhum aviso, a menos que o <code>--strict</code> esteja ligado.</p></details>
 <details><summary>Qual é o equivalente do <code>Any</code> em Java?</summary><p>O tipo cru e o cast não checado. O <code>javac</code> avisa (<code>unchecked</code>), e o erro aparece depois, como <code>ClassCastException</code> na leitura, por causa do apagamento de genéricos. Em Python, sem <code>mypy</code>, nem o aviso existe.</p></details>
@@ -313,11 +460,29 @@ AVISO  esta execução tem GIL; o caso sem GIL roda com python3.15t (o CI roda o
 OK     anotação int não impede str em runtime; só o mypy pega
 OK     um str atravessa uma função anotada como int, sem erro em runtime
 
+== 3. asyncio: a espera
+OK     mil esperas de 50 ms cabem numa thread, em bem menos que os 50 s de uma depois da outra
+OK     time.sleep dentro de uma coroutine para o loop inteiro
+OK     asyncio.to_thread destrava o loop: o relógio continua batendo
+OK     asyncio.run de dentro de um loop que já roda é erro: o código síncrono não chama o async
+   TaskGroup entregou: ['ValueError: pagamento recusado', 'KeyError: conta']; registro = ['longa cancelada']
+OK     o TaskGroup entrega as duas exceções no except* e cancela a terceira tarefa
+   timeout: TimeoutError no chamador; registro = ['A cancelada', 'B cancelada']
+OK     asyncio.timeout cancela o grupo inteiro e o chamador vê TimeoutError
+OK     com GIL, to_thread não acelera CPU pura
+
 == Veredictos
 OK     com GIL, threads não aceleram CPU pura
 OK     processos aceleram CPU pura
 OK     anotação int não impede str em runtime; só o mypy pega
 OK     um str atravessa uma função anotada como int, sem erro em runtime
+OK     mil esperas de 50 ms cabem numa thread, em bem menos que os 50 s de uma depois da outra
+OK     time.sleep dentro de uma coroutine para o loop inteiro
+OK     asyncio.to_thread destrava o loop: o relógio continua batendo
+OK     asyncio.run de dentro de um loop que já roda é erro: o código síncrono não chama o async
+OK     o TaskGroup entrega as duas exceções no except* e cancela a terceira tarefa
+OK     asyncio.timeout cancela o grupo inteiro e o chamador vê TimeoutError
+OK     com GIL, to_thread não acelera CPU pura
 resultado: todos os veredictos conferem</code></pre>
 <p class="nota">E no build sem GIL (Python 3.15t):</p>
 <pre class="saida"><code>== 1. CPU pura: threads × processos
@@ -329,11 +494,29 @@ OK     processos aceleram CPU pura
 OK     anotação int não impede str em runtime; só o mypy pega
 OK     um str atravessa uma função anotada como int, sem erro em runtime
 
+== 3. asyncio: a espera
+OK     mil esperas de 50 ms cabem numa thread, em bem menos que os 50 s de uma depois da outra
+OK     time.sleep dentro de uma coroutine para o loop inteiro
+OK     asyncio.to_thread destrava o loop: o relógio continua batendo
+OK     asyncio.run de dentro de um loop que já roda é erro: o código síncrono não chama o async
+   TaskGroup entregou: ['ValueError: pagamento recusado', 'KeyError: conta']; registro = ['longa cancelada']
+OK     o TaskGroup entrega as duas exceções no except* e cancela a terceira tarefa
+   timeout: TimeoutError no chamador; registro = ['A cancelada', 'B cancelada']
+OK     asyncio.timeout cancela o grupo inteiro e o chamador vê TimeoutError
+OK     sem GIL, to_thread acelera CPU pura
+
 == Veredictos
 OK     sem GIL, threads aceleram CPU pura
 OK     processos aceleram CPU pura
 OK     anotação int não impede str em runtime; só o mypy pega
 OK     um str atravessa uma função anotada como int, sem erro em runtime
+OK     mil esperas de 50 ms cabem numa thread, em bem menos que os 50 s de uma depois da outra
+OK     time.sleep dentro de uma coroutine para o loop inteiro
+OK     asyncio.to_thread destrava o loop: o relógio continua batendo
+OK     asyncio.run de dentro de um loop que já roda é erro: o código síncrono não chama o async
+OK     o TaskGroup entrega as duas exceções no except* e cancela a terceira tarefa
+OK     asyncio.timeout cancela o grupo inteiro e o chamador vê TimeoutError
+OK     sem GIL, to_thread acelera CPU pura
 resultado: todos os veredictos conferem</code></pre>
 </section>
 </main>
@@ -357,6 +540,28 @@ resultado: todos os veredictos conferem</code></pre>
   btnGil.addEventListener('click', function () { gil = true; render(); });
   btnSem.addEventListener('click', function () { gil = false; render(); });
   render();
+  // Relógio de 10 ms: quantas batidas cabem numa espera de 200 ms, direto ou via to_thread.
+  var relogio = document.getElementById('relogio');
+  var textoRelogio = document.getElementById('texto-relogio');
+  var btnDireto = document.getElementById('btn-direto');
+  var btnThread = document.getElementById('btn-thread');
+  function renderRelogio(direto) {
+    relogio.innerHTML = '';
+    var n = direto ? 1 : 20;
+    for (var i = 0; i < n; i++) {
+      var q = document.createElement('span');
+      q.style.cssText = 'width:12px;height:12px;border-radius:3px;background:var(--' + (direto ? 'bad' : 'ok') + ')';
+      relogio.appendChild(q);
+    }
+    textoRelogio.textContent = direto
+      ? 'time.sleep direto: o laço parou por 200 ms e o relógio só bateu quando a espera acabou. Todas as outras tarefas esperaram junto.'
+      : 'asyncio.to_thread: a espera foi para uma thread do pool, e o relógio bateu cerca de 20 vezes no mesmo intervalo.';
+    btnDireto.classList.toggle('primario', direto);
+    btnThread.classList.toggle('primario', !direto);
+  }
+  btnDireto.addEventListener('click', function () { renderRelogio(true); });
+  btnThread.addEventListener('click', function () { renderRelogio(false); });
+  renderRelogio(true);
 })();
 </script>
 </body>
