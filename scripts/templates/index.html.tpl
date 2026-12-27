@@ -19,7 +19,7 @@ header p { color: var(--muted); max-width: 64ch; }
     <h1>Caderno Poliglota</h1>
     <p class="lede">O mesmo problema, em outros runtimes: o que vira erro de compilação, o que vira convenção e o que o runtime faz por você. Sempre em contraste com a JVM.</p>
     <p>Cada exemplo tem uma demo executável na própria linguagem (Go, Rust, Kotlin, TypeScript e Python), que imprime cada afirmação com <code>OK</code> ou <code>FALHA</code>, e uma página com simulador, o código marcado, a comparação com a JVM e perguntas de entrevista. O padrão de cada exemplo aparece só como veículo, com link para o caderno onde ele mora.</p>
-    <p>Este é um de oito cadernos. A <a href="https://flaviolovatti.github.io/">Trilha dos cadernos</a> diz por onde começar e onde um continua o outro.</p>
+    <p>Este é um de nove cadernos. A <a href="https://flaviolovatti.github.io/">Trilha dos cadernos</a> diz por onde começar e onde um continua o outro.</p>
   </header>
 
   <section aria-labelledby="cmp-h">
