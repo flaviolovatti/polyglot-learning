@@ -1,6 +1,6 @@
 # Caderno Poliglota
 
-Este é um de sete cadernos de estudo. A [Trilha dos cadernos](https://flaviolovatti.github.io/) diz por onde começar e onde um continua o outro.
+Este é um de oito cadernos de estudo. A [Trilha dos cadernos](https://flaviolovatti.github.io/) diz por onde começar e onde um continua o outro.
 
 O que muda quando o runtime ou o sistema de tipos é outro, em Go, Rust, Kotlin, TypeScript e Python, sempre em contraste com a JVM: o que vira erro de compilação, o que vira convenção e o que o runtime faz por você. O caderno não ensina padrões: um padrão aparece só como veículo, com link para a casa dele. Cada exemplo tem:
 
@@ -11,7 +11,7 @@ Veja o [caderno publicado](https://flaviolovatti.github.io/polyglot-learning/) o
 
 ## Onde cada tema mora
 
-Este caderno é um de sete, e cada um tem o seu recorte:
+Este caderno é um de oito, e cada um tem o seu recorte:
 
 - [**design-pattern-learning**](https://github.com/flaviolovatti/design-pattern-learning): padrões dentro de um processo, isto é, como organizar classes e objetos (GoF, padrões de aplicação do Fowler, princípios, idiomas, concorrência local, cliente de API e UI).
 - [**software-architecture-learning**](https://github.com/flaviolovatti/software-architecture-learning): decisões e estrutura de um sistema e dos times (estilos, DDD, migração, testes, registros de decisão e conectividade bancária).
@@ -20,6 +20,7 @@ Este caderno é um de sete, e cada um tem o seu recorte:
 - [**security-learning**](https://github.com/flaviolovatti/security-learning): o que pode dar errado de propósito (identidade e tokens, identidade de workload, chaves e segredos, ameaças e cadeia de suprimentos).
 - [**modern-java-learning**](https://github.com/flaviolovatti/modern-java-learning): o que a JVM faz por baixo do código (threads, medição, coleta de lixo, startup e acesso nativo).
 - **polyglot-learning** (este caderno): o que muda quando o runtime ou o sistema de tipos é outro, em Go, Rust, Kotlin, TypeScript e Python, sempre em contraste com a JVM.
+- [**ai-engineering-learning**](https://github.com/flaviolovatti/ai-engineering-learning): o que muda quando uma peça do sistema é um modelo de linguagem (saída que varia, custo por token, texto que vira instrução, ferramentas e avaliação).
 
 Quando um tema aparece em mais de um caderno, ele tem uma casa, onde recebe o tratamento completo. Nos outros fica uma seção curta, com link para a casa. Os vizinhos de cada exemplo, inclusive os de outros cadernos, estão na seção *Vizinhos* de cada página.
 
