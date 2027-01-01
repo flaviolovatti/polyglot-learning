@@ -11,17 +11,7 @@ Veja o [caderno publicado](https://flaviolovatti.github.io/polyglot-learning/) o
 
 ## Onde cada tema mora
 
-Este caderno é um de nove, e cada um tem o seu recorte:
-
-- [**design-pattern-learning**](https://github.com/flaviolovatti/design-pattern-learning): padrões dentro de um processo, isto é, como organizar classes e objetos (GoF, padrões de aplicação do Fowler, princípios, idiomas, concorrência local, cliente de API e UI).
-- [**software-architecture-learning**](https://github.com/flaviolovatti/software-architecture-learning): decisões e estrutura de um sistema e dos times (estilos, DDD, migração, testes, registros de decisão e conectividade bancária).
-- [**system-design-learning**](https://github.com/flaviolovatti/system-design-learning): o que acontece entre várias máquinas e em escala (dados, consistência, tráfego, observabilidade e estudos de caso).
-- [**api-design-learning**](https://github.com/flaviolovatti/api-design-learning): o contrato de uma API visto de fora (recursos, formatos, semântica HTTP, gRPC e GraphQL, erros e evolução).
-- [**security-learning**](https://github.com/flaviolovatti/security-learning): o que pode dar errado de propósito (identidade e tokens, identidade de workload, chaves e segredos, ameaças e cadeia de suprimentos).
-- [**modern-java-learning**](https://github.com/flaviolovatti/modern-java-learning): o que a JVM faz por baixo do código (threads, medição, coleta de lixo, startup e acesso nativo).
-- **polyglot-learning** (este caderno): o que muda quando o runtime ou o sistema de tipos é outro, em Go, Rust, Kotlin, TypeScript e Python, sempre em contraste com a JVM.
-- [**ai-engineering-learning**](https://github.com/flaviolovatti/ai-engineering-learning): o que muda quando uma peça do sistema é um modelo de linguagem (saída que varia, custo por token, texto que vira instrução, ferramentas e avaliação).
-- [**postmortem-learning**](https://github.com/flaviolovatti/postmortem-learning): incidentes públicos lidos como post-mortem (linha do tempo, fatores contribuintes, o que a recuperação precisou e qual ação corretiva encurta cada fase), com link para a casa de cada técnica.
+Este caderno é um de vinte e um. Os outros vinte são cadernos em Java, um por tema, com os exemplos em níveis; a [Trilha dos cadernos](https://flaviolovatti.github.io/) lista todos e diz por onde começar. Este trata o que muda quando o runtime ou o sistema de tipos é outro, em Go, Rust, Kotlin, TypeScript e Python, sempre em contraste com a JVM. O vizinho mais próximo é o [concorrencia-e-desempenho](https://github.com/flaviolovatti/concorrencia-e-desempenho), que aponta para cá como o passo seguinte.
 
 Quando um tema aparece em mais de um caderno, ele tem uma casa, onde recebe o tratamento completo. Nos outros fica uma seção curta, com link para a casa. Os vizinhos de cada exemplo, inclusive os de outros cadernos, estão na seção *Vizinhos* de cada página.
 
@@ -118,16 +108,16 @@ examples.tsv             a lista única dos exemplos: número, id, título, pág
 
 | Tema | Casa |
 |---|---|
-| Fila limitada e produtor-consumidor | design-pattern-learning, [44](https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-1/02-producer-consumer.html) |
-| Backpressure e load shedding | system-design-learning, [32](https://flaviolovatti.github.io/resiliencia/nivel-3/09-backpressure-load-shedding.html) |
-| Escopo estruturado, corrida e prazo | modern-java-learning, [02](https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-2/05-structured-concurrency.html) |
-| Virtual threads e pinning | modern-java-learning, [01](https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-2/04-virtual-threads.html) |
-| Medir antes de otimizar | modern-java-learning, [03](https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-3/06-medir-antes-de-otimizar.html) |
-| Cancelamento que não interrompe | design-pattern-learning, [45](https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-1/03-completable-future.html) |
-| Concorrência com imutabilidade e confinamento | design-pattern-learning, [46](https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-1/01-immutability.html) |
-| Tipos algébricos (sealed, records e switch) | design-pattern-learning, [55](https://flaviolovatti.github.io/principios-e-idiomas/nivel-2/10-algebraic-data-types.html) |
-| Tolerant Reader e evolução de API | design-pattern-learning, [50](https://flaviolovatti.github.io/apis/nivel-2/05-tolerant-reader.html) |
-| Idempotência e resultado desconhecido | software-architecture-learning, [12](https://flaviolovatti.github.io/pagamentos-e-bancos/nivel-1/02-idempotency.html) |
+| Fila limitada e produtor-consumidor | concorrencia-e-desempenho, [02](https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-1/02-producer-consumer.html) |
+| Backpressure e load shedding | resiliencia, [09](https://flaviolovatti.github.io/resiliencia/nivel-3/09-backpressure-load-shedding.html) |
+| Escopo estruturado, corrida e prazo | concorrencia-e-desempenho, [05](https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-2/05-structured-concurrency.html) |
+| Virtual threads e pinning | concorrencia-e-desempenho, [04](https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-2/04-virtual-threads.html) |
+| Medir antes de otimizar | concorrencia-e-desempenho, [06](https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-3/06-medir-antes-de-otimizar.html) |
+| Cancelamento que não interrompe | concorrencia-e-desempenho, [03](https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-1/03-completable-future.html) |
+| Concorrência com imutabilidade e confinamento | concorrencia-e-desempenho, [01](https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-1/01-immutability.html) |
+| Tipos algébricos (sealed, records e switch) | principios-e-idiomas, [10](https://flaviolovatti.github.io/principios-e-idiomas/nivel-2/10-algebraic-data-types.html) |
+| Tolerant Reader e evolução de API | apis, [05](https://flaviolovatti.github.io/apis/nivel-2/05-tolerant-reader.html) |
+| Idempotência e resultado desconhecido | pagamentos-e-bancos, [02](https://flaviolovatti.github.io/pagamentos-e-bancos/nivel-1/02-idempotency.html) |
 
 ### Limites deliberados
 
