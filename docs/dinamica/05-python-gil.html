@@ -289,7 +289,7 @@ async def run_dentro_do_loop() -&gt; str:
 <div id="relogio" class="caixa" style="display:flex;flex-wrap:wrap;gap:3px;min-height:28px"></div>
 <p id="texto-relogio" class="caixa"></p>
 </div>
-<p><strong>O grupo de tarefas.</strong> Desde o Python 3.11, o <code>TaskGroup</code> é o escopo estruturado do <code>asyncio</code>: as tarefas filhas terminam antes do bloco, e a falha de uma cancela as outras, como o <code>coroutineScope</code> do Kotlin e o <code>StructuredTaskScope</code> do Java (<a href="https://flaviolovatti.github.io/modern-java-learning/concorrencia/02-structured-concurrency.html">Structured concurrency e scoped values (modern-java-learning, 02)</a>). O que é próprio do Python é o que chega ao chamador quando <em>duas</em> filhas falham juntas. No Kotlin, a segunda falha vira exceção suprimida da primeira. Aqui chegam as duas, de igual para igual, num <code>ExceptionGroup</code>, e o <code>except*</code> trata cada tipo no seu bloco. O <code>asyncio.gather</code> comum devolve só a primeira exceção e não cancela as outras tarefas.</p>
+<p><strong>O grupo de tarefas.</strong> Desde o Python 3.11, o <code>TaskGroup</code> é o escopo estruturado do <code>asyncio</code>: as tarefas filhas terminam antes do bloco, e a falha de uma cancela as outras, como o <code>coroutineScope</code> do Kotlin e o <code>StructuredTaskScope</code> do Java (<a href="https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-2/05-structured-concurrency.html">Structured concurrency e scoped values (concorrencia-e-desempenho, 05)</a>). O que é próprio do Python é o que chega ao chamador quando <em>duas</em> filhas falham juntas. No Kotlin, a segunda falha vira exceção suprimida da primeira. Aqui chegam as duas, de igual para igual, num <code>ExceptionGroup</code>, e o <code>except*</code> trata cada tipo no seu bloco. O <code>asyncio.gather</code> comum devolve só a primeira exceção e não cancela as outras tarefas.</p>
 <span class="file-tag">python/gilpy/espera.py</span>
 <pre><code class="lang-python">async def duas_falhas_juntas(registro: list[str]) -&gt; list[str]:
     """Duas tarefas falham na mesma volta do loop: o grupo cancela a terceira e entrega as duas exceções juntas."""
@@ -391,7 +391,7 @@ OK     um str atravessa uma função anotada como int, sem erro em runtime</code
 
 <section aria-labelledby="jvm-h">
 <h2 id="jvm-h">Na JVM</h2>
-<p><strong>A JVM nunca teve GIL.</strong> Threads em Java aceleram CPU pura sem processo separado. O custo é outro: memória compartilhada de verdade, com locks, modelo de memória e a disciplina para não corrompê-la, que o <a href="https://flaviolovatti.github.io/design-pattern-learning/concurrency/46-immutability.html">Imutabilidade, confinamento e locks (design-pattern-learning, 46)</a> trata. O build sem GIL leva o Python para esse mesmo mundo: o paralelismo aparece, e com ele as corridas que o GIL escondia.</p>
+<p><strong>A JVM nunca teve GIL.</strong> Threads em Java aceleram CPU pura sem processo separado. O custo é outro: memória compartilhada de verdade, com locks, modelo de memória e a disciplina para não corrompê-la, que o <a href="https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-1/01-immutability.html">Imutabilidade, confinamento e locks (concorrencia-e-desempenho, 01)</a> trata. O build sem GIL leva o Python para esse mesmo mundo: o paralelismo aparece, e com ele as corridas que o GIL escondia.</p>
 <p><strong>O <code>Any</code> do Java é o tipo cru.</strong> Um <code>List</code> sem parâmetro aceita qualquer coisa, e um cast para <code>List&lt;String&gt;</code> compila com um aviso <code>unchecked</code>. Por causa do apagamento de genéricos, o erro só aparece longe dali, como <code>ClassCastException</code> na linha que lê o valor (<em>heap pollution</em>). É o mesmo "a checagem some e o erro aparece em outro lugar"; a diferença é que o <code>javac</code> avisa, e o Python sem <code>mypy</code> não avisa nada.</p>
 <p>No resto, o tipo em Java é obrigatório e existe em runtime: um <code>int</code> anotado nunca recebe uma <code>String</code>.</p>
 </section>
@@ -410,8 +410,8 @@ OK     um str atravessa uma função anotada como int, sem erro em runtime</code
 <section aria-labelledby="near-h">
 <h2 id="near-h">Vizinhos</h2>
 <ul>
-<li><a href="https://flaviolovatti.github.io/design-pattern-learning/concurrency/46-immutability.html">Imutabilidade, confinamento e locks (design-pattern-learning, 46)</a>: o estado compartilhado que o build sem GIL passa a expor.</li>
-<li><a href="https://flaviolovatti.github.io/modern-java-learning/medicao/03-medir-antes-de-otimizar.html">Medir antes de otimizar (modern-java-learning, 03)</a>: medir antes de concluir que a thread não ajudou.</li>
+<li><a href="https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-1/01-immutability.html">Imutabilidade, confinamento e locks (concorrencia-e-desempenho, 01)</a>: o estado compartilhado que o build sem GIL passa a expor.</li>
+<li><a href="https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-3/06-medir-antes-de-otimizar.html">Medir antes de otimizar (concorrencia-e-desempenho, 06)</a>: medir antes de concluir que a thread não ajudou.</li>
 <li><a href="../dinamica/04-typescript-node.html">04 · TypeScript e Node</a>: outro sistema de tipos que existe só fora do runtime, e o mesmo erro de bloquear o laço de eventos.</li>
 <li><a href="../compilada/03-kotlin-suspend.html">03 · Kotlin</a>: a falha de um filho, o cancelamento que precisa ser relançado e a segunda exceção suprimida, em contraste com o <code>ExceptionGroup</code>.</li>
 </ul>

@@ -87,7 +87,7 @@
 
 <section aria-labelledby="falha-h">
 <h2 id="falha-h">A falha de um filho: no Kotlin, o escopo estruturado é o padrão</h2>
-<p>No Java, o escopo estruturado é uma API que se abre quando se quer: um <code>StructuredTaskScope</code> garante que as subtarefas terminam antes do bloco, e fora dele as tarefas são independentes (<a href="https://flaviolovatti.github.io/modern-java-learning/concorrencia/02-structured-concurrency.html">Structured concurrency e scoped values (modern-java-learning, 02)</a> é a casa do conceito). No Kotlin é o contrário: toda coroutine nasce dentro de um <code>Job</code> pai, e a falha sobe pela hierarquia. Sem pai, só pedindo (o <code>GlobalScope</code>, que fica fora desta página de propósito). As regras cabem em quatro linhas.</p>
+<p>No Java, o escopo estruturado é uma API que se abre quando se quer: um <code>StructuredTaskScope</code> garante que as subtarefas terminam antes do bloco, e fora dele as tarefas são independentes (<a href="https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-2/05-structured-concurrency.html">Structured concurrency e scoped values (concorrencia-e-desempenho, 05)</a> é a casa do conceito). No Kotlin é o contrário: toda coroutine nasce dentro de um <code>Job</code> pai, e a falha sobe pela hierarquia. Sem pai, só pedindo (o <code>GlobalScope</code>, que fica fora desta página de propósito). As regras cabem em quatro linhas.</p>
 <ul>
 <li>Num <code>coroutineScope</code>, a falha de um filho cancela os irmãos e a exceção chega a quem chamou o escopo.</li>
 <li>Um <code>supervisorScope</code> não repassa: os irmãos seguem, e quem trata a falha é o próprio filho.</li>
@@ -119,9 +119,9 @@
 
 <section aria-labelledby="jvm-h">
 <h2 id="jvm-h">Na JVM</h2>
-<p><strong>O mesmo problema, resolvido em lugares diferentes.</strong> Este é o contraste mais forte do caderno. No Kotlin, o <strong>compilador</strong> corta a função em pedaços e guarda o estado num objeto. No Java com virtual threads, o <strong>runtime</strong> guarda a pilha inteira quando a thread bloqueia, e a função é escrita como código comum (<a href="https://flaviolovatti.github.io/modern-java-learning/concorrencia/01-virtual-threads.html">Virtual threads a fundo (modern-java-learning, 01)</a>). O Kotlin colore as funções e pausa barato; as virtual threads não colorem nada, mas uma chamada nativa ainda prende o carrier.</p>
-<p><strong>Dono e espera.</strong> O <code>coroutineScope</code> do Kotlin e o <code>StructuredTaskScope</code> do Java seguem a mesma ideia: as tarefas filhas terminam antes do escopo, e a falha de uma cancela as outras. No Kotlin isso é o padrão de toda coroutine, como mostra a seção da falha de um filho (<a href="https://flaviolovatti.github.io/modern-java-learning/concorrencia/02-structured-concurrency.html">Structured concurrency e scoped values (modern-java-learning, 02)</a>).</p>
-<p><strong>Cancelamento.</strong> Na JVM, <code>Thread.interrupt</code> acorda uma thread parada numa espera, mas um laço de CPU também precisa checar a flag: é a mesma cooperação, com outro nome. O <code>Future.cancel(true)</code> que não interrompe nada está em <a href="https://flaviolovatti.github.io/design-pattern-learning/concurrency/45-completable-future.html">Future e CompletableFuture (design-pattern-learning, 45)</a>.</p>
+<p><strong>O mesmo problema, resolvido em lugares diferentes.</strong> Este é o contraste mais forte do caderno. No Kotlin, o <strong>compilador</strong> corta a função em pedaços e guarda o estado num objeto. No Java com virtual threads, o <strong>runtime</strong> guarda a pilha inteira quando a thread bloqueia, e a função é escrita como código comum (<a href="https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-2/04-virtual-threads.html">Virtual threads a fundo (concorrencia-e-desempenho, 04)</a>). O Kotlin colore as funções e pausa barato; as virtual threads não colorem nada, mas uma chamada nativa ainda prende o carrier.</p>
+<p><strong>Dono e espera.</strong> O <code>coroutineScope</code> do Kotlin e o <code>StructuredTaskScope</code> do Java seguem a mesma ideia: as tarefas filhas terminam antes do escopo, e a falha de uma cancela as outras. No Kotlin isso é o padrão de toda coroutine, como mostra a seção da falha de um filho (<a href="https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-2/05-structured-concurrency.html">Structured concurrency e scoped values (concorrencia-e-desempenho, 05)</a>).</p>
+<p><strong>Cancelamento.</strong> Na JVM, <code>Thread.interrupt</code> acorda uma thread parada numa espera, mas um laço de CPU também precisa checar a flag: é a mesma cooperação, com outro nome. O <code>Future.cancel(true)</code> que não interrompe nada está em <a href="https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-1/03-completable-future.html">Future e CompletableFuture (concorrencia-e-desempenho, 03)</a>.</p>
 </section>
 
 <section aria-labelledby="lim-h">
@@ -138,9 +138,9 @@
 <section aria-labelledby="near-h">
 <h2 id="near-h">Vizinhos</h2>
 <ul>
-<li><a href="https://flaviolovatti.github.io/modern-java-learning/concorrencia/01-virtual-threads.html">Virtual threads a fundo (modern-java-learning, 01)</a>: a pausa guardada pelo runtime, e não pelo compilador.</li>
-<li><a href="https://flaviolovatti.github.io/modern-java-learning/concorrencia/02-structured-concurrency.html">Structured concurrency e scoped values (modern-java-learning, 02)</a>: o escopo estruturado como API que se abre, em contraste com o padrão do Kotlin.</li>
-<li><a href="https://flaviolovatti.github.io/design-pattern-learning/concurrency/45-completable-future.html">Future e CompletableFuture (design-pattern-learning, 45)</a>: cancelamento que não interrompe.</li>
+<li><a href="https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-2/04-virtual-threads.html">Virtual threads a fundo (concorrencia-e-desempenho, 04)</a>: a pausa guardada pelo runtime, e não pelo compilador.</li>
+<li><a href="https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-2/05-structured-concurrency.html">Structured concurrency e scoped values (concorrencia-e-desempenho, 05)</a>: o escopo estruturado como API que se abre, em contraste com o padrão do Kotlin.</li>
+<li><a href="https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-1/03-completable-future.html">Future e CompletableFuture (concorrencia-e-desempenho, 03)</a>: cancelamento que não interrompe.</li>
 <li><a href="02-rust-ownership.html">02 · Rust</a>: o <code>Future</code> do Rust também é uma máquina de estados gerada pelo compilador.</li>
 </ul>
 </section>

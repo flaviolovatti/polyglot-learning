@@ -118,16 +118,16 @@ examples.tsv             a lista única dos exemplos: número, id, título, pág
 
 | Tema | Casa |
 |---|---|
-| Fila limitada e produtor-consumidor | design-pattern-learning, [44](https://flaviolovatti.github.io/design-pattern-learning/concurrency/44-producer-consumer.html) |
-| Backpressure e load shedding | system-design-learning, [32](https://flaviolovatti.github.io/system-design-learning/resilience/32-backpressure-load-shedding.html) |
-| Escopo estruturado, corrida e prazo | modern-java-learning, [02](https://flaviolovatti.github.io/modern-java-learning/concorrencia/02-structured-concurrency.html) |
-| Virtual threads e pinning | modern-java-learning, [01](https://flaviolovatti.github.io/modern-java-learning/concorrencia/01-virtual-threads.html) |
-| Medir antes de otimizar | modern-java-learning, [03](https://flaviolovatti.github.io/modern-java-learning/medicao/03-medir-antes-de-otimizar.html) |
-| Cancelamento que não interrompe | design-pattern-learning, [45](https://flaviolovatti.github.io/design-pattern-learning/concurrency/45-completable-future.html) |
-| Concorrência com imutabilidade e confinamento | design-pattern-learning, [46](https://flaviolovatti.github.io/design-pattern-learning/concurrency/46-immutability.html) |
-| Tipos algébricos (sealed, records e switch) | design-pattern-learning, [55](https://flaviolovatti.github.io/design-pattern-learning/idioms/55-algebraic-data-types.html) |
-| Tolerant Reader e evolução de API | design-pattern-learning, [50](https://flaviolovatti.github.io/design-pattern-learning/api/50-tolerant-reader.html) |
-| Idempotência e resultado desconhecido | software-architecture-learning, [12](https://flaviolovatti.github.io/software-architecture-learning/connectivity/12-idempotency.html) |
+| Fila limitada e produtor-consumidor | design-pattern-learning, [44](https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-1/02-producer-consumer.html) |
+| Backpressure e load shedding | system-design-learning, [32](https://flaviolovatti.github.io/resiliencia/nivel-3/09-backpressure-load-shedding.html) |
+| Escopo estruturado, corrida e prazo | modern-java-learning, [02](https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-2/05-structured-concurrency.html) |
+| Virtual threads e pinning | modern-java-learning, [01](https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-2/04-virtual-threads.html) |
+| Medir antes de otimizar | modern-java-learning, [03](https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-3/06-medir-antes-de-otimizar.html) |
+| Cancelamento que não interrompe | design-pattern-learning, [45](https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-1/03-completable-future.html) |
+| Concorrência com imutabilidade e confinamento | design-pattern-learning, [46](https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-1/01-immutability.html) |
+| Tipos algébricos (sealed, records e switch) | design-pattern-learning, [55](https://flaviolovatti.github.io/principios-e-idiomas/nivel-2/10-algebraic-data-types.html) |
+| Tolerant Reader e evolução de API | design-pattern-learning, [50](https://flaviolovatti.github.io/apis/nivel-2/05-tolerant-reader.html) |
+| Idempotência e resultado desconhecido | software-architecture-learning, [12](https://flaviolovatti.github.io/pagamentos-e-bancos/nivel-1/02-idempotency.html) |
 
 ### Limites deliberados
 

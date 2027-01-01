@@ -73,7 +73,7 @@
 <section aria-labelledby="jvm-h">
 <h2 id="jvm-h">Na JVM</h2>
 <p><strong>A mesma corrida compila sem aviso.</strong> Em Java, <code>synchronized</code> e <code>ReentrantLock</code> são convenção: se você esquecer o bloco, o compilador não diz nada, e a corrida aparece em produção, quando aparece. O <code>synchronized</code> libera o monitor mesmo quando há exceção; o <code>ReentrantLock</code> exige um <code>finally</code>. Em nenhum dos dois o estado parcialmente atualizado vira uma marcação de falha, como o envenenamento.</p>
-<p><strong>A disciplina, em Java, é de projeto.</strong> Imutabilidade e confinamento resolvem o mesmo problema sem ajuda do compilador: <a href="https://flaviolovatti.github.io/design-pattern-learning/concurrency/46-immutability.html">Imutabilidade, confinamento e locks (design-pattern-learning, 46)</a>. Em Rust, o compilador força a disciplina; em troca, o código fica mais verboso e o aprendizado demora mais.</p>
+<p><strong>A disciplina, em Java, é de projeto.</strong> Imutabilidade e confinamento resolvem o mesmo problema sem ajuda do compilador: <a href="https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-1/01-immutability.html">Imutabilidade, confinamento e locks (concorrencia-e-desempenho, 01)</a>. Em Rust, o compilador força a disciplina; em troca, o código fica mais verboso e o aprendizado demora mais.</p>
 <p><strong>Sem coletor de lixo.</strong> Quem libera a memória é o dono, no fim do escopo. Não há pausa de GC, e também não há como compartilhar um objeto entre threads sem dizer, no tipo, quem é o dono (<code>Arc</code>) e como se sincroniza (<code>Mutex</code>, <code>RwLock</code>, atômicos).</p>
 </section>
 
@@ -90,7 +90,7 @@
 <section aria-labelledby="near-h">
 <h2 id="near-h">Vizinhos</h2>
 <ul>
-<li><a href="https://flaviolovatti.github.io/design-pattern-learning/concurrency/46-immutability.html">Imutabilidade, confinamento e locks (design-pattern-learning, 46)</a>: a mesma disciplina, sem o compilador para cobrar.</li>
+<li><a href="https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-1/01-immutability.html">Imutabilidade, confinamento e locks (concorrencia-e-desempenho, 01)</a>: a mesma disciplina, sem o compilador para cobrar.</li>
 <li><a href="03-kotlin-suspend.html">03 · Kotlin</a>: outra máquina de estados gerada pelo compilador, a da função <code>suspend</code>.</li>
 <li><a href="../dinamica/05-python-gil.html">05 · Python</a>: o paralelismo sem GIL e as corridas que ele passa a expor.</li>
 </ul>

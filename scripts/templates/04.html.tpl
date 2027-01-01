@@ -92,8 +92,8 @@
 
 <section aria-labelledby="jvm-h">
 <h2 id="jvm-h">Na JVM</h2>
-<p><strong>O tipo existe em runtime.</strong> Um tipo selado em Java também é conferido pelo compilador, e um <code>instanceof</code> ou um <em>pattern matching</em> sobre ele funciona sem ajuda extra; um <code>.class</code> com erro de tipo nem chega a existir, porque o <code>javac</code> não gera bytecode. Em TypeScript, o tipo some e a validação na borda passa a ser obrigatória, e não uma boa prática. O lado JVM dos tipos com variantes está em <a href="https://flaviolovatti.github.io/design-pattern-learning/idioms/55-algebraic-data-types.html">Tipos algébricos (sealed, records e switch) (design-pattern-learning, 55)</a>, e o que o <code>parseEvent</code> faz com campos que não conhece está em <a href="https://flaviolovatti.github.io/design-pattern-learning/api/50-tolerant-reader.html">Tolerant Reader e evolução de API (design-pattern-learning, 50)</a>.</p>
-<p><strong>Um event loop só contra virtual threads.</strong> O primeiro não tem paralelismo de CPU e atrasa tudo quando bloqueia; uma virtual thread que bloqueia segura só a própria execução, e as outras seguem nos carriers (<a href="https://flaviolovatti.github.io/modern-java-learning/concorrencia/01-virtual-threads.html">Virtual threads a fundo (modern-java-learning, 01)</a>). Em troca, o event loop dispensa locks: numa thread só, não há corrida entre dois callbacks.</p>
+<p><strong>O tipo existe em runtime.</strong> Um tipo selado em Java também é conferido pelo compilador, e um <code>instanceof</code> ou um <em>pattern matching</em> sobre ele funciona sem ajuda extra; um <code>.class</code> com erro de tipo nem chega a existir, porque o <code>javac</code> não gera bytecode. Em TypeScript, o tipo some e a validação na borda passa a ser obrigatória, e não uma boa prática. O lado JVM dos tipos com variantes está em <a href="https://flaviolovatti.github.io/principios-e-idiomas/nivel-2/10-algebraic-data-types.html">Tipos algébricos (sealed, records e switch) (principios-e-idiomas, 10)</a>, e o que o <code>parseEvent</code> faz com campos que não conhece está em <a href="https://flaviolovatti.github.io/apis/nivel-2/05-tolerant-reader.html">Tolerant Reader e evolução de API (apis, 05)</a>.</p>
+<p><strong>Um event loop só contra virtual threads.</strong> O primeiro não tem paralelismo de CPU e atrasa tudo quando bloqueia; uma virtual thread que bloqueia segura só a própria execução, e as outras seguem nos carriers (<a href="https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-2/04-virtual-threads.html">Virtual threads a fundo (concorrencia-e-desempenho, 04)</a>). Em troca, o event loop dispensa locks: numa thread só, não há corrida entre dois callbacks.</p>
 </section>
 
 <section aria-labelledby="lim-h">
@@ -109,9 +109,9 @@
 <section aria-labelledby="near-h">
 <h2 id="near-h">Vizinhos</h2>
 <ul>
-<li><a href="https://flaviolovatti.github.io/design-pattern-learning/idioms/55-algebraic-data-types.html">Tipos algébricos (sealed, records e switch) (design-pattern-learning, 55)</a>: tipos com variantes do lado da JVM, onde o tipo existe em runtime.</li>
-<li><a href="https://flaviolovatti.github.io/design-pattern-learning/api/50-tolerant-reader.html">Tolerant Reader e evolução de API (design-pattern-learning, 50)</a>: ler um dado que tem campos que você não conhece.</li>
-<li><a href="https://flaviolovatti.github.io/modern-java-learning/concorrencia/01-virtual-threads.html">Virtual threads a fundo (modern-java-learning, 01)</a>: virtual threads e o contraste com um event loop só.</li>
+<li><a href="https://flaviolovatti.github.io/principios-e-idiomas/nivel-2/10-algebraic-data-types.html">Tipos algébricos (sealed, records e switch) (principios-e-idiomas, 10)</a>: tipos com variantes do lado da JVM, onde o tipo existe em runtime.</li>
+<li><a href="https://flaviolovatti.github.io/apis/nivel-2/05-tolerant-reader.html">Tolerant Reader e evolução de API (apis, 05)</a>: ler um dado que tem campos que você não conhece.</li>
+<li><a href="https://flaviolovatti.github.io/concorrencia-e-desempenho/nivel-2/04-virtual-threads.html">Virtual threads a fundo (concorrencia-e-desempenho, 04)</a>: virtual threads e o contraste com um event loop só.</li>
 <li><a href="../dinamica/05-python-gil.html">05 · Python</a>: outro sistema de tipos que só existe fora do runtime.</li>
 </ul>
 </section>
